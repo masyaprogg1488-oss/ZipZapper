@@ -1,0 +1,15 @@
+Flask>=2.2
+Werkzeug>=3.0.1
+pyOpenSSL>=24.0.0
+cryptography>=41.0
+argon2-cffi>=23.1
+opencv-python>=4.9.0
+Pillow>=12.2.0
+itsdangerous>=2.1
+rarfile>=4.0
+py7zr>=0.20.0
+cryptography-fernet>=0.0.4
+redis>=4.5
+Flask-Session>=0.4
+Flask-Limiter>=2.7
+gunicorn>=21.2.0

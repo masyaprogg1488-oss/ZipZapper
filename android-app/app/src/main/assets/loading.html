@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ZipZapper</title>
+<style>
+:root {
+  --bg:      #020305;
+  --panel:   #0b1018;
+  --panel2:  #0f1520;
+  --accent:  #3b82f6;
+  --accent2: #2563eb;
+  --success: #10b981;
+  --del:     #ef4444;
+  --border:  rgba(255,255,255,0.08);
+  --text:    #e2e8f0;
+  --dim:     #64748b;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  height: 100%; width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+  -webkit-user-select: none; user-select: none;
+}
+
+/* ── ambient glow ── */
+.glow {
+  position: fixed; z-index: 0; pointer-events: none;
+  width: 80vw; height: 80vw; min-width: 280px; min-height: 280px;
+  top: 42%; left: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(59,130,246,0.10) 0%, transparent 65%);
+  animation: ambientPulse 6s ease-in-out infinite alternate;
+}
+@keyframes ambientPulse {
+  from { opacity:.5; transform:translate(-50%,-50%) scale(1); }
+  to   { opacity:1;  transform:translate(-50%,-50%) scale(1.15); }
+}
+
+/* ── scroll container ── */
+.page {
+  position: relative; z-index: 1;
+  height: 100dvh; height: 100vh;
+  display: flex; flex-direction: column; align-items: center;
+  overflow-y: auto; overflow-x: hidden;
+  padding: 0 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding-top: max(env(safe-area-inset-top, 0px), 0px);
+}
+
+/* ── logo block ── */
+.hero {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 48px 0 32px; flex-shrink: 0;
+}
+.logo-ring {
+  width: 80px; height: 80px;
+  background: rgba(59,130,246,0.08);
+  border: 1.5px solid rgba(59,130,246,0.22);
+  border-radius: 24px;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 8px 32px rgba(59,130,246,0.16), 0 0 0 6px rgba(59,130,246,0.04);
+  margin-bottom: 18px;
+}
+.logo-ring svg { width: 44px; height: 44px; filter: drop-shadow(0 2px 10px rgba(59,130,246,.45)); }
+.logo-name {
+  font-size: 2.1rem; font-weight: 900; letter-spacing: -.5px;
+  background: linear-gradient(135deg,#e2e8f0 0%,#64748b 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.logo-tagline { font-size: .75rem; color: var(--dim); font-weight: 500; letter-spacing: .6px; text-transform: uppercase; margin-top: 4px; }
+
+/* ── sections ── */
+.section { display: none; width: 100%; max-width: 360px; flex-direction: column; align-items: center; gap: 14px; animation: fadeUp .3s ease; }
+.section.active { display: flex; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── card ── */
+.card {
+  width: 100%; background: var(--panel);
+  border: 1px solid var(--border); border-radius: 20px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px;
+}
+
+/* ── label ── */
+.label { font-size: .72rem; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: .5px; align-self: flex-start; }
+
+/* ── buttons ── */
+.btn {
+  width: 100%; min-height: 48px; border-radius: 14px;
+  font-size: .92rem; font-weight: 700; font-family: inherit;
+  cursor: pointer; transition: background .2s, border-color .2s, transform .12s; outline: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  border: 1px solid transparent;
+}
+.btn:active { transform: scale(.97); }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent2); }
+.btn-ghost  { background: rgba(255,255,255,.04); border-color: var(--border); color: var(--text); }
+.btn-ghost:hover  { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.14); }
+.btn-accent-ghost { background: rgba(59,130,246,.08); border-color: rgba(59,130,246,.22); color: var(--accent); }
+.btn-accent-ghost:hover { background: rgba(59,130,246,.14); }
+.btn-sm { min-height: 40px; font-size: .82rem; border-radius: 11px; padding: 0 16px; width: auto; }
+
+/* ── server row ── */
+.server-row {
+  width: 100%; display: flex; align-items: center; gap: 12px;
+  background: var(--panel2); border: 1px solid var(--border); border-radius: 14px;
+  padding: 14px 16px; cursor: pointer;
+  transition: border-color .2s, background .2s, transform .12s;
+  text-align: left;
+}
+.server-row:hover  { border-color: rgba(59,130,246,.42); background: rgba(59,130,246,.06); }
+.server-row:active { transform: scale(.98); }
+.server-row .icon-host { color: var(--accent); flex-shrink: 0; }
+.server-row .srv-line {
+  flex: 1; min-width: 0; font-size: .88rem; font-weight: 700;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff;
+}
+.server-row .srv-line .srv-dim { color: var(--dim); font-weight: 600; }
+
+/* ── progress ── */
+.progress-wrap { width: 100%; height: 5px; background: rgba(255,255,255,.05); border-radius: 99px; overflow: hidden; }
+.progress-fill { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), #60a5fa); transition: width .25s ease; box-shadow: 0 0 8px rgba(59,130,246,.5); }
+.status-row { display: flex; align-items: center; gap: 10px; font-size: .88rem; color: var(--dim); font-weight: 500; }
+.spinner { width: 18px; height: 18px; border: 2px solid rgba(59,130,246,.2); border-top-color: var(--accent); border-radius: 50%; animation: spin .85s linear infinite; flex-shrink: 0; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.pct { font-size: .72rem; color: var(--dim); font-weight: 700; align-self: flex-end; }
+
+/* ── IP input ── */
+.input-row { display: flex; gap: 8px; width: 100%; }
+.ip-input {
+  flex: 1; background: var(--panel2); border: 1px solid var(--border); border-radius: 12px;
+  padding: 12px 14px; color: var(--text); font-size: .9rem; font-family: inherit;
+  outline: none; transition: border-color .2s;
+  -webkit-user-select: text; user-select: text;
+}
+.ip-input::placeholder { color: var(--dim); }
+.ip-input:focus { border-color: rgba(59,130,246,.55); box-shadow: 0 0 0 3px rgba(59,130,246,.1); }
+
+/* ── go btn ── */
+.go-btn {
+  background: var(--accent); border: none; border-radius: 12px; color: #fff;
+  padding: 0 18px; font-weight: 700; font-size: .9rem; cursor: pointer;
+  transition: background .2s, transform .12s; font-family: inherit;
+  display: flex; align-items: center; gap: 6px; min-height: 46px; flex-shrink: 0;
+}
+.go-btn:hover  { background: var(--accent2); }
+.go-btn:active { transform: scale(.97); }
+
+/* ── info box ── */
+.info-box { width: 100%; border-radius: 12px; padding: 12px 16px; font-size: .8rem; line-height: 1.55; }
+.info-box.warn  { background: rgba(239,68,68,.07); border: 1px solid rgba(239,68,68,.18); color: #fca5a5; }
+.info-box.info  { background: rgba(59,130,246,.07); border: 1px solid rgba(59,130,246,.18); color: #93c5fd; }
+.info-box strong { display: block; margin-bottom: 3px; font-weight: 700; }
+.info-box.mt-12 { margin-top: 12px; }
+
+/* ── divider ── */
+.divider { width:100%; display:flex; align-items:center; gap:10px; font-size:.7rem; color:var(--dim); font-weight:600; }
+.divider::before,.divider::after { content:''; flex:1; height:1px; background:var(--border); }
+
+/* ── server list ── */
+.server-list { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+</style>
+</head>
+<body>
+
+<div class="glow"></div>
+
+<div class="page">
+
+  <!-- ── Logo (always visible) ── -->
+  <div class="hero">
+    <div class="logo-ring">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2.2"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13 2 3 14 12 14 11 22 21 10 12 10 13 2z"/>
+      </svg>
+    </div>
+    <div class="logo-name">ZipZapper</div>
+    <div class="logo-tagline">Secure Hub</div>
+  </div>
+
+  <!-- ══ STATE: home — first launch, no prior server ══ -->
+  <div class="section" id="sec-home">
+    <div class="card">
+      <div class="label">Connect to server</div>
+
+      <button class="btn btn-primary" onclick="doScan()">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        Scan network
+      </button>
+
+      <div class="divider">or enter IP manually</div>
+
+      <div class="input-row">
+        <input class="ip-input" id="ip-home" type="text" inputmode="decimal"
+               placeholder="192.168.1.100"
+               autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
+               onkeydown="if(event.key==='Enter')doManual('ip-home')">
+        <button class="go-btn" onclick="doManual('ip-home')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+          </svg>
+          Go
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ STATE: last — known server from previous session ══ -->
+  <div class="section" id="sec-last">
+    <div class="card">
+      <div class="label">Last session</div>
+      <button class="server-row" id="last-row" onclick="doConnectLast()">
+        <svg class="icon-host" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+        </svg>
+        <span class="srv-line" id="last-ip">—</span>
+      </button>
+      <button class="btn btn-primary" onclick="doConnectLast()">
+        Connect
+      </button>
+    </div>
+
+    <button class="btn btn-ghost" onclick="doScan()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      Scan for other servers
+    </button>
+
+    <div class="divider">or enter IP manually</div>
+    <div class="input-row">
+      <input class="ip-input" id="ip-last" type="text" inputmode="decimal"
+             placeholder="192.168.1.100"
+             autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
+             onkeydown="if(event.key==='Enter')doManual('ip-last')">
+      <button class="go-btn" onclick="doManual('ip-last')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+        </svg>
+        Go
+      </button>
+    </div>
+  </div>
+
+  <!-- ══ STATE: connecting to chosen server ══ -->
+  <div class="section" id="sec-connecting">
+    <div class="card">
+      <div class="status-row">
+        <div class="spinner"></div>
+        <span id="connect-label">Connecting…</span>
+      </div>
+      <div class="info-box info mt-12">
+        <strong>Establishing secure connection</strong>
+        Server: <span id="connect-host">—</span><br>
+        If this takes more than 25 seconds, you will return here automatically.
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ STATE: connect failed ══ -->
+  <div class="section" id="sec-error">
+    <div class="info-box warn">
+      <strong>Could not connect</strong>
+      <span id="error-msg">Network error</span>
+    </div>
+    <button class="btn btn-primary" onclick="doScan()">Scan network</button>
+    <button class="btn btn-ghost" onclick="showOnly('home')">Enter IP manually</button>
+  </div>
+
+  <!-- ══ STATE: scanning ══ -->
+  <div class="section" id="sec-scanning">
+    <div class="card">
+      <div class="status-row">
+        <div class="spinner"></div>
+        <span id="scan-label">Scanning network…</span>
+      </div>
+      <div class="progress-wrap"><div class="progress-fill" id="prog-fill"></div></div>
+      <div class="pct" id="prog-pct">0 %</div>
+    </div>
+  </div>
+
+  <!-- ══ STATE: results — servers found ══ -->
+  <div class="section" id="sec-results">
+    <div class="label" id="results-label">Servers found</div>
+    <div class="server-list" id="server-list"></div>
+
+    <button class="btn btn-ghost" onclick="doRetry()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.51"/>
+      </svg>
+      Scan again
+    </button>
+  </div>
+
+  <!-- ══ STATE: not found ══ -->
+  <div class="section" id="sec-notfound">
+    <div class="info-box warn">
+      <strong>No server found</strong>
+      Make sure ZipZapper (app.py) is running on the same Wi-Fi network (port 47821).
+    </div>
+
+    <div class="card">
+      <div class="label">Enter IP manually</div>
+      <div class="input-row">
+        <input class="ip-input" id="ip-nf" type="text" inputmode="decimal"
+               placeholder="192.168.1.100"
+               autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
+               onkeydown="if(event.key==='Enter')doManual('ip-nf')">
+        <button class="go-btn" onclick="doManual('ip-nf')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+          </svg>
+          Go
+        </button>
+      </div>
+    </div>
+
+    <button class="btn btn-accent-ghost" onclick="doRetry()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.51"/>
+      </svg>
+      Scan again
+    </button>
+  </div>
+
+</div><!-- .page -->
+
+<script>
+// ── State data ─────────────────────────────────────────────────────────────
+var _lastUrl = null;
+
+// ── State machine ──────────────────────────────────────────────────────────
+var ALL_SECS = ['home','last','connecting','error','scanning','results','notfound'];
+
+function showOnly(id) {
+  ALL_SECS.forEach(function(s) {
+    var el = document.getElementById('sec-' + s);
+    if (el) {
+      el.classList.toggle('active', s === id);
+      // Re-trigger animation
+      if (s === id) { el.style.animation='none'; el.getBoundingClientRect(); el.style.animation=''; }
+    }
+  });
+}
+
+// Called by Android: show home or last-server screen
+function zzSetState(state) {
+  showOnly(state);
+}
+
+// Called by Android: show last-known server as suggestion
+function zzShowLastServer(url, ip) {
+  _lastUrl = url;
+  document.getElementById('last-ip').textContent = ip || url;
+  showOnly('last');
+}
+
+// Called by Android: show target host while connecting
+function zzSetConnectTarget(host) {
+  var el = document.getElementById('connect-host');
+  if (el) el.textContent = host || '—';
+  var lbl = document.getElementById('connect-label');
+  if (lbl) lbl.textContent = 'Connecting to ' + (host || 'server') + '…';
+}
+
+// Called by Android: connection failed — show message and retry options
+function zzConnectFailed(msg) {
+  var el = document.getElementById('error-msg');
+  if (el) el.textContent = msg || 'Could not reach the server';
+  showOnly('error');
+}
+
+// Called by Android: scan could not start (no Wi‑Fi / internal error)
+function zzSetScanError(msg) {
+  var el = document.getElementById('error-msg');
+  if (el) el.textContent = msg || 'Scan failed. Connect to Wi‑Fi and try again.';
+  showOnly('error');
+}
+
+// Called by Android: update scan progress bar (0-100)
+function zzSetProgress(pct) {
+  var fill  = document.getElementById('prog-fill');
+  var label = document.getElementById('prog-pct');
+  var scan  = document.getElementById('scan-label');
+  if (fill)  fill.style.width = pct + '%';
+  if (label) label.textContent = pct + ' %';
+  if (scan)  scan.textContent = 'Scanning network… ' + pct + ' %';
+}
+
+function formatHubMeta(item) {
+  if (!item || typeof item !== 'object') return '';
+  var os = item.os || '?';
+  var on = item.users_online != null ? item.users_online : '?';
+  var total = item.users_total != null ? item.users_total : '?';
+  return os + ' · ' + on + '/' + total;
+}
+
+// Called by Android: show found servers list
+function zzShowServers(servers) {
+  var list = document.getElementById('server-list');
+  var lbl  = document.getElementById('results-label');
+  list.innerHTML = '';
+  lbl.textContent = servers.length === 1 ? 'Server found' : 'Servers found (' + servers.length + ')';
+
+  servers.forEach(function(item) {
+    var url = typeof item === 'string' ? item : (item.url || '');
+    var ip = url.replace(/^https?:\/\//, '').replace(/:\d+\/?$/, '');
+    var meta = formatHubMeta(typeof item === 'object' ? item : null);
+    var line = esc(ip) + (meta ? ' <span class="srv-dim">· ' + esc(meta) + '</span>' : '');
+    var btn = document.createElement('button');
+    btn.className = 'server-row';
+    btn.innerHTML =
+      '<svg class="icon-host" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>' +
+      '</svg>' +
+      '<span class="srv-line">' + line + '</span>';
+    btn.onclick = function() {
+      if (window.ZZBridge) ZZBridge.connect(url);
+    };
+    list.appendChild(btn);
+  });
+  showOnly('results');
+}
+
+// ── User actions ───────────────────────────────────────────────────────────
+function doConnectLast() {
+  if (_lastUrl && window.ZZBridge) ZZBridge.connect(_lastUrl);
+}
+
+function doScan() {
+  showOnly('scanning');
+  zzSetProgress(0);
+  if (window.ZZBridge) ZZBridge.scan();
+}
+
+function doRetry() {
+  showOnly('scanning');
+  zzSetProgress(0);
+  if (window.ZZBridge) ZZBridge.retry();
+}
+
+function doManual(inputId) {
+  var raw = document.getElementById(inputId).value.trim();
+  if (!raw) { shake(document.getElementById(inputId)); return; }
+  var ip = raw.replace(/^https?:\/\//, '').replace(/:\d+$/, '').replace(/\/$/, '');
+  if (!ip) { shake(document.getElementById(inputId)); return; }
+  if (window.ZZBridge) ZZBridge.connectManual(ip);
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function shake(el) {
+  el.style.animation = 'none';
+  el.getBoundingClientRect();
+  el.style.animation = 'shake .4s ease';
+}
+
+function zzBootDiscovery() {
+  if (window.ZZBridge) {
+    ZZBridge.pageReady();
+  } else {
+    showOnly('home');
+  }
+}
+
+function zzEnsureVisibleState() {
+  var active = document.querySelector('.section.active');
+  if (!active) zzBootDiscovery();
+}
+
+// ── Boot: tell Android the page is ready ──────────────────────────────────
+window.addEventListener('load', zzBootDiscovery);
+window.addEventListener('pageshow', function(e) {
+  if (e.persisted) zzBootDiscovery();
+  else zzEnsureVisibleState();
+});
+</script>
+
+<style>
+@keyframes shake {
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-7px)}
+  40%{transform:translateX(7px)}
+  60%{transform:translateX(-4px)}
+  80%{transform:translateX(4px)}
+}
+</style>
+
+</body>
+</html>

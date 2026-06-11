@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220%200%2024%2024%22 fill=%22none%22 stroke=%22%233b82f6%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><path d=%22M12%2022s8-4%208-10V5l-8-3-8%203v7c0%206%208%2010%208%2010z%22/></svg>">
+    <title>Security — ZipZapper</title>
+    <script>
+        if (!localStorage.getItem('lang')) localStorage.setItem('lang', 'en');
+        if (localStorage.getItem('theme') === 'light') document.documentElement.classList.add('light-mode');
+        if (window.matchMedia('(max-width: 768px)').matches) document.documentElement.classList.add('perf-mobile');
+    </script>
+    <style>
+        :root {
+            --bg: #05070a; --panel: rgba(5, 7, 10, 0.65); --accent: #3b82f6; --success: #10b981;
+            --border: rgba(255,255,255,0.08); --text: #e2e8f0; --dim: #64748b; --del: #ef4444;
+            --panel-solid: #0c1118; --header-solid: #0c1118; --zz-touch-min: 44px;
+            --zz-safe-b: env(safe-area-inset-bottom, 0px); --zz-safe-t: env(safe-area-inset-top, 0px);
+            --zz-safe-l: env(safe-area-inset-left, 0px); --zz-safe-r: env(safe-area-inset-right, 0px);
+        }
+        :root.light-mode {
+            --bg: #f1f5f9; --panel: rgba(255,255,255,0.75); --accent: #2563eb; --success: #059669;
+            --border: rgba(0,0,0,0.1); --text: #0f172a; --dim: #475569; --del: #dc2626;
+            --panel-solid: #ffffff; --header-solid: #ffffff;
+        }
+        * { box-sizing: border-box; outline: none; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0; background: var(--bg); color: var(--text);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            padding-top: calc(72px + var(--zz-safe-t)); min-height: 100dvh;
+            overflow-x: hidden; position: relative;
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+        .ambient-glow {
+            position: fixed; width: 50vw; height: 50vw; min-width: 500px; min-height: 500px;
+            background: radial-gradient(circle, rgba(59,130,246,0.12) 0%, rgba(5,7,10,0) 60%);
+            top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: -1; pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        :root.light-mode .ambient-glow {
+            background: radial-gradient(circle, rgba(59,130,246,0.08) 0%, rgba(241,245,249,0) 60%);
+        }
+        :root.light-mode header { background: rgba(255,255,255,0.82); border-bottom-color: var(--border); box-shadow: 0 4px 24px rgba(0,0,0,0.06); }
+        :root.light-mode .logo-area:hover { background: rgba(0,0,0,0.04); }
+        :root.light-mode .user-badge { background: rgba(0,0,0,0.03); border-color: var(--border); }
+        :root.light-mode .theme-toggle-panel { background: rgba(0,0,0,0.03); border-color: var(--border); }
+        :root.light-mode .theme-toggle-panel:hover { background: rgba(0,0,0,0.06); }
+        :root.light-mode .sess-item { background: rgba(0,0,0,0.02); }
+        :root.light-mode .zz-toast.error { color: #991b1b; background: rgba(239,68,68,0.08); }
+        html.perf-mobile:not(.light-mode) { --bg: #020305; --panel-solid: #05070a; }
+        html.perf-mobile:not(.light-mode) .ambient-glow {
+            background: radial-gradient(circle, rgba(59,130,246,0.06) 0%, rgba(5,7,10,0) 60%);
+        }
+        .icon { width: 1.1em; height: 1.1em; display: inline-block; vertical-align: -0.15em; fill: currentColor; }
+        .icon-stroke { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        header {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 1001;
+            padding: 12px 20px; padding-top: calc(12px + var(--zz-safe-t));
+            display: flex; align-items: center; justify-content: space-between; gap: 15px;
+            background: rgba(255,255,255,0.03); -webkit-backdrop-filter: blur(25px); backdrop-filter: blur(25px);
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            height: calc(65px + var(--zz-safe-t)); box-shadow: 0 4px 30px rgba(0,0,0,0.3);
+        }
+        .logo-area { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 6px 12px; border-radius: 12px; margin-left: -12px; }
+        .logo-area:hover { background: rgba(255,255,255,0.05); }
+        .logo-icon { font-size: 1.4rem; color: var(--accent); }
+        .logo-text { font-weight: 900; font-size: 1.1rem; letter-spacing: -0.5px; }
+        .user-block { display: flex; align-items: center; gap: 12px; }
+        .user-badge {
+            background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+            padding: 6px 14px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; color: var(--dim);
+            max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .admin-badge {
+            font-size: 0.62rem; font-weight: 800; color: #f59e0b; border: 1px solid rgba(245,158,11,0.35);
+            background: rgba(245,158,11,0.1); padding: 1px 6px; border-radius: 6px; letter-spacing: 0.4px; flex-shrink: 0;
+        }
+        .logout-btn {
+            background: none; border: 1px solid rgba(255,255,255,0.14); color: var(--dim);
+            padding: 6px 14px; border-radius: 12px; font-size: 0.75rem; font-weight: 700; cursor: pointer;
+            display: flex; align-items: center; gap: 6px;
+            transition: border-color 0.2s, box-shadow 0.2s, background 0.2s, transform 0.2s, color 0.2s;
+        }
+        .logout-btn:hover { background: rgba(255,255,255,0.04); color: var(--text); transform: translateY(-1px); }
+        .logout-btn.status-live { border-color: rgba(16,185,129,0.5) !important; box-shadow: 0 0 8px rgba(16,185,129,0.22) !important; }
+        .logout-btn.status-offline { border-color: rgba(239,68,68,0.55) !important; box-shadow: 0 0 8px rgba(239,68,68,0.22) !important; }
+        .nav-btn {
+            background: rgba(128,128,128,0.1); border: 1px solid var(--border); color: var(--text);
+            padding: 10px 18px; border-radius: 12px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+            min-height: 44px; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .nav-btn:hover:not(:disabled) { background: rgba(128,128,128,0.18); transform: translateY(-1px); }
+        .nav-btn.btn-success { background: rgba(16,185,129,0.1); color: var(--success); border-color: rgba(16,185,129,0.2); }
+        .nav-btn.btn-success:hover:not(:disabled) { background: var(--success); color: #fff; border-color: var(--success); box-shadow: 0 6px 20px rgba(16,185,129,0.35); transform: translateY(-2px); }
+        .nav-btn.btn-danger { background: rgba(239,68,68,0.1); color: var(--del); border-color: rgba(239,68,68,0.2); }
+        .nav-btn.btn-danger:hover:not(:disabled) { background: var(--del); color: #fff; border-color: var(--del); box-shadow: 0 6px 20px rgba(239,68,68,0.35); transform: translateY(-2px); }
+        .modal {
+            position: fixed; inset: 0; background: rgba(3,4,7,0.85); -webkit-backdrop-filter: blur(15px); backdrop-filter: blur(15px);
+            z-index: 2000; display: none; align-items: center; justify-content: center; padding: 15px;
+            opacity: 0; transition: opacity 0.3s ease;
+        }
+        .modal.active { display: flex; opacity: 1; }
+        .modal-content {
+            background: var(--panel); border: 1px solid var(--border); border-radius: 28px;
+            width: 100%; max-width: 680px; box-shadow: 0 30px 70px rgba(0,0,0,0.7);
+            display: flex; flex-direction: column; overflow: hidden;
+            -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px);
+        }
+        .modal-content-sm { max-width: 420px; height: auto; max-height: 85vh; }
+        .modal-content-dialog { overflow: visible; }
+        .modal-header {
+            padding: 16px 20px; border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: space-between; gap: 15px; flex-shrink: 0;
+        }
+        .modal-title { font-weight: 700; font-size: 1rem; color: var(--text); min-width: 0; flex: 1; }
+        .modal-body { padding: 28px; overflow-y: auto; flex: 1; }
+        .modal-body-padded { padding: 28px; }
+        .modal-footer { padding: 20px 28px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 12px; flex-shrink: 0; }
+        .zz-dialog-message { margin: 0; font-size: 0.9rem; line-height: 1.45; color: var(--dim); white-space: pre-wrap; word-break: break-word; }
+        .zz-dialog-footer { justify-content: flex-end; }
+        .modal-close {
+            background: rgba(128,128,128,0.1); border: 1px solid var(--border); color: var(--dim);
+            width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
+        }
+        .hidden-element { display: none !important; }
+        .editor-input {
+            width: 100%; background: rgba(128,128,128,0.08); border: 1px solid var(--border); border-radius: 12px;
+            padding: 12px 14px; color: var(--text); font-size: 0.9rem; font-family: inherit; outline: none;
+        }
+        .side-panel {
+            position: fixed; top: 0; left: -280px; width: 260px; height: 100dvh;
+            background: var(--panel); border-right: 1px solid var(--border);
+            -webkit-backdrop-filter: blur(25px); backdrop-filter: blur(25px);
+            z-index: 2000; transition: left 0.3s cubic-bezier(0.4,0,0.2,1);
+            display: flex; flex-direction: column; padding: 20px;
+            padding-bottom: calc(20px + var(--zz-safe-b)); box-shadow: 10px 0 30px rgba(0,0,0,0.5);
+        }
+        .side-panel.open { left: 0; }
+        .overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1999;
+            display: none; opacity: 0; transition: opacity 0.3s;
+            -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+        }
+        .overlay.show { display: block; opacity: 1; }
+        .panel-header { font-size: 1.5rem; font-weight: 900; margin-bottom: 30px; display: flex; align-items: center; justify-content: space-between; }
+        .panel-brand { display: flex; align-items: center; gap: 10px; }
+        .panel-brand .icon { color: var(--accent); }
+        .panel-footer { margin-top: auto; position: relative; }
+        .theme-toggle-panel {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.06); cursor: pointer; color: var(--text); margin-bottom: 8px;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .theme-toggle-panel:hover { background: rgba(255,255,255,0.08); color: var(--accent); transform: translateY(-1px); }
+        .lang-dropdown {
+            position: absolute; bottom: calc(100% + 8px); left: 0; right: 0;
+            background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.6); padding: 4px 0;
+            -webkit-backdrop-filter: blur(25px); backdrop-filter: blur(25px);
+            opacity: 0; visibility: hidden; transform: translateY(8px); transition: all 0.25s; z-index: 2001;
+        }
+        .lang-dropdown.show { opacity: 1; visibility: visible; transform: translateY(0); }
+        .lang-item { padding: 10px 16px; cursor: pointer; font-weight: 600; }
+        .lang-item:hover { background: rgba(128,128,128,0.1); color: var(--accent); }
+        .side-nav-btn {
+            display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 8px;
+            width: 100%; border-radius: 14px; background: transparent; border: 1px solid transparent;
+            color: var(--text); font-size: 1rem; font-weight: 600; cursor: pointer; text-decoration: none;
+            min-height: var(--zz-touch-min);
+            transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.2s;
+        }
+        .side-nav-btn.active { background: rgba(59,130,246,0.12); color: var(--accent); border-color: rgba(59,130,246,0.25); }
+        .side-nav-btn:not(.active):hover { background: rgba(128,128,128,0.12); color: var(--accent); transform: translateX(2px); }
+        .zz-android-only { display: none !important; }
+        html.zz-android-app .zz-android-only.side-nav-btn { display: flex !important; }
+        .modal-close-main {
+            background: rgba(128,128,128,0.1); border: 1px solid var(--border); color: var(--dim);
+            width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer;
+        }
+        .sec-wrap { max-width: 720px; margin: 0 auto; padding: 16px 20px 40px; }
+        .sec-title { font-size: 1.35rem; font-weight: 800; margin: 0 0 6px; }
+        .sec-sub { color: var(--dim); font-size: 0.88rem; margin: 0 0 22px; line-height: 1.45; }
+        .sec-card { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 16px; margin-bottom: 14px; }
+        .sec-card h3 { margin: 0 0 12px; font-size: 0.95rem; font-weight: 700; }
+        .sec-card-desc { margin: 0 0 10px; font-size: 0.82rem; color: var(--dim); line-height: 1.4; }
+        .pwd-fields { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+        .pwd-label { font-size: 0.78rem; font-weight: 600; color: var(--dim); }
+        .pwd-input-wrap { position: relative; }
+        .pwd-input-wrap .editor-input { padding-right: 48px; }
+        .toggle-pwd-btn {
+            position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+            background: transparent; border: none; color: var(--dim); cursor: pointer;
+            padding: 4px; display: flex; align-items: center; justify-content: center;
+            border-radius: 50%; transition: color 0.2s, background 0.2s; outline: none;
+            -webkit-appearance: none; appearance: none;
+        }
+        .toggle-pwd-btn:hover { color: var(--text); background: rgba(128,128,128,0.1); }
+        .toggle-pwd-btn svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+        .toggle-pwd-btn .eye-on { display: none; }
+        .pwd-strength-meta { display: flex; flex-direction: column; gap: 3px; margin: -4px 0 2px; }
+        .pwd-strength-bar { height: 3px; border-radius: 999px; background: rgba(128,128,128,0.2); overflow: hidden; }
+        .pwd-strength-fill { display: block; height: 100%; width: 0; border-radius: 999px; transition: width 0.25s, background 0.25s; }
+        .pwd-strength-fill.weak { width: 33%; background: #ef4444; }
+        .pwd-strength-fill.medium { width: 66%; background: #f59e0b; }
+        .pwd-strength-fill.strong { width: 100%; background: #10b981; }
+        .pwd-strength-label, .pwd-match-hint { font-size: 0.7rem; color: var(--dim); margin: 0; line-height: 1.15; }
+        .pwd-match-hint { margin-top: -2px; }
+        .pwd-match-hint.ok { color: var(--success); }
+        .pwd-match-hint.bad { color: var(--del); }
+        .toggle-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+        .toggle-row p { margin: 4px 0 0; font-size: 0.82rem; color: var(--dim); line-height: 1.4; }
+        .switch { position: relative; width: 48px; min-width: 48px; height: 28px; flex-shrink: 0; }
+        .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+        .switch-ui {
+            position: absolute; inset: 0; background: rgba(128,128,128,0.25); border-radius: 999px; cursor: pointer;
+        }
+        .switch-ui::before {
+            content: ''; position: absolute; width: 22px; height: 22px; left: 3px; top: 3px;
+            background: #fff; border-radius: 50%; transition: transform 0.2s;
+        }
+        .switch input:checked + .switch-ui { background: var(--accent); }
+        .switch input:checked + .switch-ui::before { transform: translateX(20px); }
+        .sess-list { display: flex; flex-direction: column; gap: 10px; }
+        .sess-item { border: 1px solid var(--border); border-radius: 14px; padding: 12px; background: rgba(128,128,128,0.04); }
+        .sess-item.current { border-color: rgba(59,130,246,0.35); }
+        .sess-item.pending { border-color: rgba(245,158,11,0.35); padding: 14px 16px; }
+        .sess-line1 { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; font-weight: 700; font-size: 0.88rem; }
+        .sess-line2 { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); color: var(--dim); font-size: 0.78rem; line-height: 1.5; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+        :root.light-mode .sess-line2 { border-top-color: var(--border); }
+        .sess-pending-device { flex: 1; min-width: 0; line-height: 1.4; padding-top: 2px; }
+        .sess-pending-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-shrink: 0; }
+        .sess-pending-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+        .sess-code-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 10px; }
+        .sess-code-label { font-weight: 600; color: var(--dim); }
+        .sess-badge { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: rgba(16,185,129,0.15); color: var(--success); }
+        .sess-code { font-size: 1.15rem; font-weight: 800; letter-spacing: 0.14em; font-variant-numeric: tabular-nums; color: var(--accent); padding: 4px 10px; border-radius: 10px; background: rgba(59,130,246,0.08); border: 1px solid rgba(59,130,246,0.18); }
+        .btn-danger, .btn-approve {
+            border-radius: 12px; font-weight: 700; font-size: 0.78rem; padding: 8px 14px; cursor: pointer;
+            border: 1px solid var(--border); background: rgba(128,128,128,0.06); min-height: 36px; flex-shrink: 0;
+            display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-danger { color: var(--del); border-color: rgba(239,68,68,0.35); background: rgba(239,68,68,0.08); }
+        .btn-danger:hover:not(:disabled) { background: var(--del); color: #fff; border-color: var(--del); box-shadow: 0 4px 14px rgba(239,68,68,0.35); transform: translateY(-2px); }
+        .btn-approve { color: var(--success); border-color: rgba(16,185,129,0.35); background: rgba(16,185,129,0.08); }
+        .btn-approve:hover:not(:disabled) { background: var(--success); color: #fff; border-color: var(--success); box-shadow: 0 4px 14px rgba(16,185,129,0.35); transform: translateY(-2px); }
+        .sec-actions { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+        .sec-action-btn { width: auto; padding: 10px 18px; min-height: 44px; font-size: 0.82rem; }
+        .sess-revoke-btn { min-height: 36px; padding: 8px 14px; font-size: 0.75rem; }
+        .sess-item { transition: border-color 0.2s ease, background 0.2s ease; }
+        .sess-item:hover { background: rgba(128,128,128,0.07); }
+        .empty-hint { color: var(--dim); font-size: 0.85rem; padding: 8px 0; }
+        .zz-toast-host { position: fixed; bottom: calc(20px + var(--zz-safe-b)); left: 50%; transform: translateX(-50%); z-index: 12000; display: flex; flex-direction: column-reverse; gap: 8px; pointer-events: none; width: min(420px, calc(100vw - 24px)); }
+        .zz-toast { padding: 12px 16px; border-radius: 14px; background: var(--panel-solid); border: 1px solid var(--border); font-size: 0.86rem; font-weight: 600; opacity: 0; transform: translateY(10px); transition: all 0.28s; }
+        .zz-toast.show { opacity: 1; transform: translateY(0); }
+        .zz-toast.error { border-color: rgba(239,68,68,0.42); color: #fecaca; }
+        @media (max-width: 480px) {
+            body { padding-top: calc(64px + var(--zz-safe-t)); }
+            header { height: 56px; padding: 8px 10px; padding-top: calc(8px + var(--zz-safe-t)); }
+            .side-panel { width: min(92vw, 300px); left: calc(-1 * min(92vw, 300px) - 20px); }
+            .sess-item.pending { padding: 12px 14px; }
+            .sess-line1 { font-size: 0.84rem; flex-wrap: wrap; }
+            .sess-line2 { font-size: 0.74rem; }
+            .sess-pending-device { flex-basis: calc(100% - 110px); }
+            .btn-approve, .sess-revoke-btn, .sec-action-btn { min-height: 40px; }
+            .sess-code { font-size: 1.05rem; letter-spacing: 0.1em; width: 100%; text-align: center; }
+            .modal-content { width: 100% !important; max-width: 100% !important; border-radius: 20px 20px 0 0 !important; margin-bottom: 0 !important; }
+            .modal-content.modal-content-sm.modal-content-dialog { height: auto !important; max-height: min(70dvh, calc(100dvh - var(--zz-safe-t) - 12px)) !important; flex: 0 0 auto; }
+            .modal-content-dialog .modal-body { flex: 0 0 auto; padding: 20px 20px 16px; }
+            .modal-content-dialog .modal-footer { flex-shrink: 0; }
+            .zz-dialog-footer { flex-wrap: nowrap; gap: 10px; }
+            .zz-dialog-footer .nav-btn { flex: 1 1 0; min-width: 0; white-space: nowrap; }
+            .modal { padding: 0 !important; align-items: flex-end !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="ambient-glow"></div>
+    <div class="overlay" id="panel-overlay" onclick="toggleSidePanel()"></div>
+
+    <nav class="side-panel" id="side-panel">
+        <div class="panel-header">
+            <div class="panel-brand"><span class="icon" data-icon="cloud"></span> ZipZapper</div>
+            <button type="button" class="modal-close-main" onclick="toggleSidePanel()" aria-label="Close" title="Close" data-i18n-aria="close_aria" data-i18n-title="close_aria"><span class="icon" data-icon="x" aria-hidden="true"></span></button>
+        </div>
+        <a class="side-nav-btn" href="/" onclick="toggleSidePanel()"><span class="icon" data-icon="cloud"></span> <span data-i18n="cloud_notes">Cloud & Notes</span></a>
+        <a class="side-nav-btn" href="/chat" onclick="toggleSidePanel()"><span class="icon" data-icon="messages"></span> <span data-i18n="messenger">Messenger</span></a>
+        <button type="button" class="side-nav-btn active" onclick="toggleSidePanel()" aria-current="page"><span class="icon" data-icon="shield"></span> <span data-i18n="security">Security</span></button>
+        <button type="button" class="side-nav-btn zz-android-only" id="android-change-server-btn" onclick="androidReturnToDiscovery()"><span class="icon" data-icon="globe"></span> <span data-i18n="change_server">Change server</span></button>
+        <div class="panel-footer">
+            <div class="theme-toggle-panel" id="lang-menu-btn" onclick="toggleLangMenu(event)">
+                <span class="text-strong" data-i18n="lang_switch">Language</span><span class="icon" data-icon="globe"></span>
+            </div>
+            <div class="lang-dropdown fullwidth-bottom" id="lang-dropdown">
+                <div class="lang-item" onclick="setLang('en', event)">🇺🇸 English</div>
+                <div class="lang-item" onclick="setLang('ru', event)">🇷🇺 Русский</div>
+            </div>
+            <div class="theme-toggle-panel" onclick="toggleTheme()">
+                <span class="text-strong" data-i18n="theme_switch">Theme</span><span class="icon" id="theme-icon" data-icon="moon"></span>
+            </div>
+        </div>
+    </nav>
+
+    <header>
+        <div class="logo-area" onclick="toggleSidePanel()">
+            <span class="icon logo-icon" data-icon="shield"></span>
+            <span class="logo-text" data-i18n="security">Security</span>
+        </div>
+        <div class="user-block">
+            <div class="user-badge" id="user-badge">…</div>
+            <button type="button" class="logout-btn" id="logout-btn" onclick="askLogout()"><span class="icon" data-icon="power"></span> <span data-i18n="logout">LOGOUT</span></button>
+        </div>
+    </header>
+
+    <main class="sec-wrap">
+        <h1 class="sec-title" data-i18n="security">Security</h1>
+        <p class="sec-sub" data-i18n="page_sub">Two-factor sign-in and active sessions on your account.</p>
+
+        <section class="sec-card" id="pending-card" hidden>
+            <h3 data-i18n="pending_title">Pending sign-in</h3>
+            <div class="sess-list" id="pending-list"></div>
+        </section>
+
+        <section class="sec-card">
+            <div class="toggle-row">
+                <div>
+                    <strong id="twofa-label" data-i18n="twofa_title">Two-factor authentication</strong>
+                    <p data-i18n="twofa_desc">When another device is signed in, new logins require a 6-digit code or approval from an active session.</p>
+                </div>
+                <label class="switch" for="twofa-toggle">
+                    <input type="checkbox" id="twofa-toggle" aria-labelledby="twofa-label" onchange="saveTwoFactor()">
+                    <span class="switch-ui" aria-hidden="true"></span>
+                </label>
+            </div>
+        </section>
+
+        <section class="sec-card">
+            <h3 data-i18n="sessions_title">Active sessions</h3>
+            <div class="sess-list" id="sess-list"><div class="empty-hint" data-i18n="loading">Loading…</div></div>
+            <div class="sec-actions">
+                <button type="button" class="btn-danger sec-action-btn" onclick="revokeOthers()" data-i18n="revoke_others">End other sessions</button>
+            </div>
+        </section>
+
+        <section class="sec-card">
+            <h3 data-i18n="trusted_title">Trusted devices</h3>
+            <p class="sec-card-desc" data-i18n="trusted_desc">Devices where you chose «Remember on this device» skip 2FA on the next login.</p>
+            <div class="sess-list" id="trusted-list"></div>
+        </section>
+
+        <section class="sec-card" id="pwd-card">
+            <h3 data-i18n="pwd_title">Change password</h3>
+            <p class="sec-card-desc" data-i18n="pwd_desc">Enter your current password, then type the new one twice. Paste is disabled in these fields.</p>
+            <div class="pwd-fields">
+                <label class="pwd-label" for="pwd-old" data-i18n="pwd_old">Current password</label>
+                <div class="pwd-input-wrap">
+                    <input type="password" class="editor-input pwd-no-paste" id="pwd-old" autocomplete="current-password" spellcheck="false" maxlength="128">
+                    <button type="button" class="toggle-pwd-btn" onclick="togglePwd('pwd-old', this)" data-i18n-aria="pwd_show" data-i18n-title="pwd_show" aria-label="Show password" title="Show password">
+                        <svg class="eye-on" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <svg class="eye-off" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                    </button>
+                </div>
+                <label class="pwd-label" for="pwd-new" data-i18n="pwd_new">New password</label>
+                <div class="pwd-input-wrap">
+                    <input type="password" class="editor-input pwd-no-paste" id="pwd-new" autocomplete="new-password" spellcheck="false" maxlength="128">
+                    <button type="button" class="toggle-pwd-btn" onclick="togglePwd('pwd-new', this)" data-i18n-aria="pwd_show" data-i18n-title="pwd_show" aria-label="Show password" title="Show password">
+                        <svg class="eye-on" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <svg class="eye-off" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                    </button>
+                </div>
+                <div class="pwd-strength-meta">
+                    <div class="pwd-strength-bar"><span id="pwd-strength-fill" class="pwd-strength-fill"></span></div>
+                    <div id="pwd-strength-label" class="pwd-strength-label"></div>
+                </div>
+                <label class="pwd-label" for="pwd-confirm" data-i18n="pwd_confirm">Confirm new password</label>
+                <div class="pwd-input-wrap">
+                    <input type="password" class="editor-input pwd-no-paste" id="pwd-confirm" autocomplete="new-password" spellcheck="false" maxlength="128">
+                    <button type="button" class="toggle-pwd-btn" onclick="togglePwd('pwd-confirm', this)" data-i18n-aria="pwd_show" data-i18n-title="pwd_show" aria-label="Show password" title="Show password">
+                        <svg class="eye-on" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <svg class="eye-off" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                    </button>
+                </div>
+                <div id="pwd-match-hint" class="pwd-match-hint" hidden></div>
+            </div>
+            <div class="sec-actions">
+                <button type="button" class="nav-btn btn-success sec-action-btn" id="pwd-save-btn" onclick="changePassword()" data-i18n="pwd_save">Change password</button>
+            </div>
+        </section>
+    </main>
+
+    <div id="zz-toast-host" class="zz-toast-host"></div>
+
+    <div class="modal" id="zz-dialog-modal">
+        <div class="modal-content modal-content-sm modal-content-dialog" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <div class="modal-title" id="zz-dialog-title"></div>
+                <button type="button" class="modal-close" id="zz-dialog-close" aria-label="Close" title="Close" data-i18n-aria="close_aria" data-i18n-title="close_aria"><span class="icon" data-icon="x" aria-hidden="true"></span></button>
+            </div>
+            <div class="modal-body modal-body-padded">
+                <p class="zz-dialog-message" id="zz-dialog-message"></p>
+                <input type="text" class="editor-input hidden-element" id="zz-dialog-input" autocomplete="off">
+            </div>
+            <div class="modal-footer zz-dialog-footer">
+                <button type="button" class="nav-btn" id="zz-dialog-cancel"><span data-i18n="zz_cancel">Cancel</span></button>
+                <button type="button" class="nav-btn btn-success" id="zz-dialog-confirm"><span data-i18n="zz_confirm">Confirm</span></button>
+                <button type="button" class="nav-btn btn-success hidden-element" id="zz-dialog-ok"><span data-i18n="zz_ok">OK</span></button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    const CSRF = "{{ session.get('csrf_token', '') }}";
+    const MY_SESSION_SID = "{{ session.get('sid', '') }}";
+    const ICONS = {
+        cloud: '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
+        messages: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
+        shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+        power: '<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>',
+        globe: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+        moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+        sun: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>',
+        x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'
+    };
+    function updateIcons() {
+        document.querySelectorAll('[data-icon]').forEach(el => {
+            const name = el.getAttribute('data-icon');
+            const path = ICONS[name];
+            if (!path) return;
+            const stroke = ['power','globe','moon','sun','x','shield','messages','cloud'].includes(name);
+            el.innerHTML = '<svg class="icon' + (stroke ? ' icon-stroke' : '') + '" viewBox="0 0 24 24">' + path + '</svg>';
+        });
+    }
+    const TRANSLATIONS = {
+        en: {
+            page_title: "Security — ZipZapper",
+            security: "Security", page_sub: "Two-factor sign-in and active sessions on your account.",
+            cloud_notes: "Cloud & Notes", messenger: "Messenger", lang_switch: "Language", theme_switch: "Theme", logout: "LOGOUT",
+            change_server: "Change server", change_server_unavailable: "Reconnect is only available in the Android app.",
+            twofa_title: "Two-factor authentication", twofa_aria: "Two-factor authentication",
+            twofa_desc: "When another session is registered on your account (even offline), new logins require a 6-digit code or approval from any open session.",
+            sessions_title: "Sessions", trusted_title: "Trusted devices", pending_title: "Pending sign-in",
+            trusted_desc: "Devices where you chose «Remember on this device» skip 2FA on the next login. Trust expires automatically after 30 days.",
+            revoke_others: "End other sessions", revoke: "End", revoke_trusted: "Remove", approve: "Approve", deny: "Deny", loading: "Loading…",
+            no_sessions: "No registered sessions", no_trusted: "No trusted devices", no_pending: "No pending sign-ins",
+            current: "This device", last_seen: "Last online", ip: "IP", since: "Since", expires: "Expires", code: "Code",
+            device_fallback: "Device", close_aria: "Close",
+            twofa_on: "2FA enabled", twofa_off: "2FA disabled", err_load: "Failed to load", err_save: "Could not save settings",
+            confirm_revoke: "End this session?", confirm_revoke_others: "End all other sessions?",
+            confirm_revoke_trusted: "Remove this trusted device?",
+            confirm_revoke_trusted_current: "Remove trust from this device? The next sign-in here will require 2FA again.",
+            logout_q: "Log out?",
+            revoked: "Session ended", revoked_all: "Other sessions ended", revoked_trusted: "Trusted device removed",
+            approved: "Login approved", approve_fail: "Could not approve",
+            denied: "Sign-in denied for 24 hours", deny_fail: "Could not deny", confirm_deny: "Deny this sign-in? That device will be blocked for 24 hours.",
+            admin_badge: "ADMIN", zz_cancel: "Cancel", zz_confirm: "Confirm", zz_ok: "OK", zz_notice: "Notice",
+            account_banned: "Account banned by administrator.",
+            account_deleted: "Account deleted.",
+            session_revoked: "You were signed out from this device.",
+            session_ended: "Session ended",
+            pwd_title: "Change password",
+            pwd_desc: "Enter your current password, then type the new one twice. Paste is disabled in these fields.",
+            pwd_old: "Current password", pwd_new: "New password", pwd_confirm: "Confirm new password",
+            pwd_save: "Change password", pwd_ok: "Password updated",
+            pwd_err_fill: "Fill in all fields", pwd_err_match: "New passwords do not match",
+            pwd_err_same: "New password must differ from the current one",
+            pwd_err_weak: "Password too weak — need letters, digit, and uppercase or symbol",
+            pwd_match_ok: "Passwords match", pwd_match_bad: "Passwords do not match",
+            pwd_strength_weak: "Weak", pwd_strength_medium: "Fair", pwd_strength_strong: "Strong",
+            pwd_strength_hint: "Min 8: letters, digit, A–Z or !@#",
+            pwd_strength_chars: "Invalid characters", pwd_strength_short: "At least 8 characters",
+            pwd_strength_need_mix: "Need letters, digit, and A–Z or !@#", pwd_strength_common: "Too common",
+            pwd_show: "Show password", pwd_hide: "Hide password",
+            pwd_vault_hint: "Password changed. If your files use a personal vault key, re-encrypt or restore access separately."
+        },
+        ru: {
+            page_title: "Безопасность — ZipZapper",
+            security: "Безопасность", page_sub: "Двухфакторный вход и активные сессии вашего аккаунта.",
+            cloud_notes: "Облако & Заметки", messenger: "Мессенджер", lang_switch: "Язык", theme_switch: "Сменить тему", logout: "ВЫХОД",
+            change_server: "Сменить сервер", change_server_unavailable: "Смена сервера только в Android-приложении.",
+            twofa_title: "Двухфакторная авторизация", twofa_aria: "Двухфакторная авторизация",
+            twofa_desc: "Если на аккаунте есть другая зарегистрированная сессия (даже офлайн), для входа нужен 6-значный код или подтверждение с любого открытого устройства.",
+            sessions_title: "Сессии", trusted_title: "Доверенные устройства", pending_title: "Ожидает входа",
+            trusted_desc: "Устройства с галочкой «Запомнить на этом устройстве» при следующем входе не запрашивают 2FA. Доверие снимается автоматически через 30 дней.",
+            revoke_others: "Завершить другие сессии", revoke: "Завершить", revoke_trusted: "Убрать", approve: "Подтвердить", deny: "Отклонить", loading: "Загрузка…",
+            no_sessions: "Нет зарегистрированных сессий", no_trusted: "Нет доверенных устройств", no_pending: "Нет ожидающих входов",
+            current: "Это устройство", last_seen: "Был в сети", ip: "IP", since: "С", expires: "Истекает", code: "Код",
+            device_fallback: "Устройство", close_aria: "Закрыть",
+            twofa_on: "2FA включена", twofa_off: "2FA выключена", err_load: "Ошибка загрузки", err_save: "Не удалось сохранить настройки",
+            confirm_revoke: "Завершить эту сессию?", confirm_revoke_others: "Завершить все другие сессии?",
+            confirm_revoke_trusted: "Убрать это доверенное устройство?",
+            confirm_revoke_trusted_current: "Убрать доверие с этого устройства? При следующем входе снова потребуется 2FA.",
+            logout_q: "Выйти?",
+            revoked: "Сессия завершена", revoked_all: "Другие сессии завершены", revoked_trusted: "Доверенное устройство удалено",
+            approved: "Вход подтверждён", approve_fail: "Не удалось подтвердить",
+            denied: "Вход отклонён на сутки", deny_fail: "Не удалось отклонить", confirm_deny: "Отклонить вход? Это устройство не сможет войти в течение суток.",
+            admin_badge: "АДМИН", zz_cancel: "Отмена", zz_confirm: "Подтвердить", zz_ok: "OK", zz_notice: "Уведомление",
+            account_banned: "Аккаунт заблокирован администратором.",
+            account_deleted: "Аккаунт удалён.",
+            session_revoked: "Вас выгнали из аккаунта на этом устройстве.",
+            session_ended: "Сессия завершена",
+            pwd_title: "Смена пароля",
+            pwd_desc: "Введите текущий пароль и дважды новый. Вставка (Ctrl+V) в эти поля отключена.",
+            pwd_old: "Текущий пароль", pwd_new: "Новый пароль", pwd_confirm: "Повторите новый пароль",
+            pwd_save: "Сменить пароль", pwd_ok: "Пароль обновлён",
+            pwd_err_fill: "Заполните все поля", pwd_err_match: "Новые пароли не совпадают",
+            pwd_err_same: "Новый пароль должен отличаться от текущего",
+            pwd_err_weak: "Слабый пароль — нужны буквы, цифра и заглавная или спецсимвол",
+            pwd_match_ok: "Пароли совпадают", pwd_match_bad: "Пароли не совпадают",
+            pwd_strength_weak: "Слабый", pwd_strength_medium: "Нормальный", pwd_strength_strong: "Надёжный",
+            pwd_strength_hint: "Мин. 8: буквы, цифра, A–Z или !@#",
+            pwd_strength_chars: "Недопустимые символы", pwd_strength_short: "Минимум 8 символов",
+            pwd_strength_need_mix: "Нужны буквы, цифра и A–Z или !@#", pwd_strength_common: "Слишком простой пароль",
+            pwd_show: "Показать пароль", pwd_hide: "Скрыть пароль",
+            pwd_vault_hint: "Пароль изменён. Если файлы привязаны к личному ключу хранилища, может потребоваться отдельное восстановление доступа."
+        }
+    };
+    let lang = localStorage.getItem('lang') || 'en';
+    let dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
+    const IS_ANDROID_APP = /ZipZapper-Android/i.test(navigator.userAgent);
+
+    function initAndroidShell() {
+        if (!IS_ANDROID_APP) return;
+        document.documentElement.classList.add('zz-android-app');
+        let tries = 0;
+        const markBridge = () => {
+            if (window.ZZNative) {
+                document.documentElement.classList.add('zz-native-bridge');
+                return true;
+            }
+            return false;
+        };
+        if (!markBridge()) {
+            const poll = () => {
+                if (markBridge() || ++tries >= 24) return;
+                setTimeout(poll, 125);
+            };
+            poll();
+        }
+    }
+
+    function zzHasNativeMethod(name) {
+        try { return !!(window.ZZNative && ZZNative[name] != null); } catch (e) { return false; }
+    }
+
+    function zzNativeInvoke(name, ...args) {
+        try {
+            if (!zzHasNativeMethod(name)) return undefined;
+            return ZZNative[name](...args);
+        } catch (e) {
+            console.warn('ZZNative.' + name, e);
+            return undefined;
+        }
+    }
+
+    function androidReturnToDiscovery() {
+        const panel = document.getElementById('side-panel');
+        if (panel?.classList.contains('open')) toggleSidePanel();
+        if (!IS_ANDROID_APP) {
+            toast(t('change_server_unavailable'), { type: 'error' });
+            return;
+        }
+        if (window.ZZNative && zzHasNativeMethod('returnToDiscovery')) {
+            zzNativeInvoke('returnToDiscovery');
+            return;
+        }
+        toast(t('change_server_unavailable'), { type: 'error' });
+    }
+
+    (function (global) {
+        'use strict';
+        let _resolve = null, _mode = 'confirm', _installed = false;
+        function zzLbl(key, fallback) { return dict[key] || fallback; }
+        function zzFinish(result) {
+            const modal = document.getElementById('zz-dialog-modal');
+            if (modal) {
+                modal.classList.remove('active');
+                setTimeout(() => { if (!modal.classList.contains('active')) modal.style.display = 'none'; }, 280);
+            }
+            const fn = _resolve; _resolve = null; if (fn) fn(result);
+        }
+        function zzOpenDialog() {
+            zzEnsure();
+            const modal = document.getElementById('zz-dialog-modal');
+            if (!modal) return;
+            modal.style.display = 'flex';
+            requestAnimationFrame(() => modal.classList.add('active'));
+        }
+        function zzSetup(opts) {
+            const titleEl = document.getElementById('zz-dialog-title');
+            const msgEl = document.getElementById('zz-dialog-message');
+            const inp = document.getElementById('zz-dialog-input');
+            const cancelBtn = document.getElementById('zz-dialog-cancel');
+            const confirmBtn = document.getElementById('zz-dialog-confirm');
+            const okBtn = document.getElementById('zz-dialog-ok');
+            if (titleEl) titleEl.textContent = opts.title || zzLbl('zz_notice', 'Notice');
+            if (msgEl) { msgEl.textContent = opts.message || ''; msgEl.style.display = opts.message ? 'block' : 'none'; }
+            if (inp) {
+                const show = _mode === 'prompt';
+                inp.classList.toggle('hidden-element', !show);
+                if (show) { inp.value = opts.value || ''; inp.placeholder = opts.placeholder || ''; setTimeout(() => { inp.focus(); inp.select(); }, 60); }
+            }
+            cancelBtn?.classList.toggle('hidden-element', _mode === 'alert');
+            confirmBtn?.classList.toggle('hidden-element', _mode !== 'confirm');
+            okBtn?.classList.toggle('hidden-element', _mode !== 'alert');
+            if (_mode === 'confirm' && confirmBtn) {
+                confirmBtn.className = 'nav-btn ' + (opts.danger ? 'btn-danger' : 'btn-success');
+                const cLbl = confirmBtn.querySelector('span') || confirmBtn;
+                if (cLbl) cLbl.textContent = opts.confirmLabel || zzLbl('zz_confirm', 'Confirm');
+                const xLbl = cancelBtn?.querySelector('span') || cancelBtn;
+                if (xLbl) xLbl.textContent = opts.cancelLabel || zzLbl('zz_cancel', 'Cancel');
+            }
+            if (_mode === 'alert' && okBtn) {
+                const oLbl = okBtn.querySelector('span') || okBtn;
+                if (oLbl) oLbl.textContent = opts.okLabel || zzLbl('zz_ok', 'OK');
+            }
+            updateIcons();
+        }
+        function zzEnsure() {
+            if (_installed) return;
+            _installed = true;
+            document.getElementById('zz-dialog-cancel')?.addEventListener('click', () => zzFinish(false));
+            document.getElementById('zz-dialog-confirm')?.addEventListener('click', () => zzFinish(true));
+            document.getElementById('zz-dialog-ok')?.addEventListener('click', () => zzFinish(true));
+            document.getElementById('zz-dialog-close')?.addEventListener('click', () => zzFinish(false));
+            document.getElementById('zz-dialog-modal')?.addEventListener('click', (e) => {
+                if (e.target.id === 'zz-dialog-modal') zzFinish(false);
+            });
+        }
+        function confirm(opts) {
+            opts = typeof opts === 'string' ? { message: opts } : (opts || {});
+            _mode = 'confirm';
+            return new Promise(resolve => { _resolve = v => resolve(!!v); zzSetup(opts); zzOpenDialog(); });
+        }
+        global.ZzUi = { confirm };
+    })(window);
+
+    function t(k) { return dict[k] || k; }
+    function applyI18n() {
+        document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });
+        document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+            el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+        });
+        document.querySelectorAll('[data-i18n-title]').forEach(el => {
+            el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
+        });
+        document.title = t('page_title');
+        document.documentElement.lang = lang === 'ru' ? 'ru' : 'en';
+    }
+    function initTheme() {
+        const isLight = localStorage.getItem('theme') === 'light';
+        document.documentElement.classList.toggle('light-mode', isLight);
+        const icon = document.getElementById('theme-icon');
+        if (icon) icon.setAttribute('data-icon', isLight ? 'sun' : 'moon');
+    }
+    function toast(msg, opts) {
+        opts = opts || {};
+        const host = document.getElementById('zz-toast-host');
+        const el = document.createElement('div');
+        el.className = 'zz-toast' + (opts.type ? ' ' + opts.type : '');
+        el.textContent = msg;
+        host.appendChild(el);
+        requestAnimationFrame(() => el.classList.add('show'));
+        setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, opts.ms || 3200);
+    }
+    function toggleSidePanel() {
+        document.getElementById('side-panel').classList.toggle('open');
+        document.getElementById('panel-overlay').classList.toggle('show');
+    }
+    function toggleTheme() {
+        const isLight = document.documentElement.classList.toggle('light-mode');
+        localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        const icon = document.getElementById('theme-icon');
+        if (icon) icon.setAttribute('data-icon', isLight ? 'sun' : 'moon');
+        updateIcons();
+    }
+    function toggleLangMenu(e) {
+        e.preventDefault(); e.stopPropagation();
+        document.getElementById('lang-dropdown').classList.toggle('show');
+    }
+    function setLang(code, e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        lang = code; localStorage.setItem('lang', code);
+        dict = TRANSLATIONS[code] || TRANSLATIONS.en;
+        applyI18n(); updateIcons();
+        document.getElementById('lang-dropdown').classList.remove('show');
+        loadSecurity();
+    }
+    function fmtTs(ts) {
+        if (!ts) return '—';
+        return new Date(ts * 1000).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    }
+    function escapeHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function escapeAttr(s) { return escapeHtml(s).replace(/'/g, '&#39;'); }
+
+    function renderPending(pending) {
+        const card = document.getElementById('pending-card');
+        const box = document.getElementById('pending-list');
+        if (!pending || !pending.length) { card.hidden = true; return; }
+        card.hidden = false;
+        box.innerHTML = pending.map(p => `
+            <div class="sess-item pending">
+                <div class="sess-line1">
+                    <span class="sess-pending-device">${escapeHtml(p.label || t('device_fallback'))}</span>
+                    <div class="sess-pending-actions">
+                        <button type="button" class="btn-danger" onclick="denyLogin('${escapeAttr(p.challenge_id)}')">${t('deny')}</button>
+                        <button type="button" class="btn-approve" onclick="approveLogin('${escapeAttr(p.challenge_id)}')">${t('approve')}</button>
+                    </div>
+                </div>
+                <div class="sess-line2">
+                    <div class="sess-pending-meta"><span>${t('ip')}: ${escapeHtml(p.ip || '—')}</span></div>
+                    <div class="sess-code-row">
+                        <span class="sess-code-label">${t('code')}:</span>
+                        <span class="sess-code">${escapeHtml(p.code || '------')}</span>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    }
+    function renderSessions(sessions) {
+        const box = document.getElementById('sess-list');
+        if (!sessions || !sessions.length) { box.innerHTML = '<div class="empty-hint">' + t('no_sessions') + '</div>'; return; }
+        box.innerHTML = sessions.map(s => `
+            <div class="sess-item${s.current ? ' current' : ''}">
+                <div class="sess-line1">
+                    <span>${escapeHtml(s.label || t('device_fallback'))}</span>
+                    ${s.current ? '<span class="sess-badge">' + t('current') + '</span>' : '<button type="button" class="btn-danger sess-revoke-btn" onclick="revokeSession(\'' + escapeAttr(s.sid) + '\')">' + t('revoke') + '</button>'}
+                </div>
+                <div class="sess-line2">
+                    <span>${t('ip')}: ${escapeHtml(s.ip || '—')}</span>
+                    <span>${t('last_seen')}: ${fmtTs(s.last_seen)}</span>
+                    <span>${t('since')}: ${fmtTs(s.created_at)}</span>
+                </div>
+            </div>
+        `).join('');
+    }
+    function renderTrusted(devices) {
+        const box = document.getElementById('trusted-list');
+        if (!devices || !devices.length) { box.innerHTML = '<div class="empty-hint">' + t('no_trusted') + '</div>'; return; }
+        box.innerHTML = devices.map(d => `
+            <div class="sess-item${d.current ? ' current' : ''}">
+                <div class="sess-line1">
+                    <span>${escapeHtml(d.label || t('device_fallback'))}</span>
+                    ${d.current
+                        ? '<span class="sess-badge">' + t('current') + '</span>'
+                        : '<button type="button" class="btn-danger sess-revoke-btn" onclick="revokeTrusted(\'' + escapeAttr(d.token) + '\', false)">' + t('revoke_trusted') + '</button>'}
+                </div>
+                <div class="sess-line2">
+                    <span>${t('since')}: ${fmtTs(d.created_at)}</span>
+                    <span>${t('expires')}: ${fmtTs(d.expires)}</span>
+                    ${d.current ? '<button type="button" class="btn-danger sess-revoke-btn" onclick="revokeTrusted(\'' + escapeAttr(d.token) + '\', true)">' + t('revoke_trusted') + '</button>' : ''}
+                </div>
+            </div>
+        `).join('');
+    }
+
+    async function loadSecurity() {
+        try {
+            const [sessR, pendR] = await Promise.all([
+                fetch('/api/security/sessions', { credentials: 'same-origin' }),
+                fetch('/api/security/login/pending', { credentials: 'same-origin' })
+            ]);
+            if (sessR.status === 401 || sessR.status === 403) {
+                const err = await sessR.json().catch(() => ({}));
+                const reason = err.ban_reason != null || (err.msg && /заблок|bann/i.test(err.msg)) ? 'banned' : (sessR.status === 403 ? 'deleted' : 'revoked');
+                forceSessionLogout(reason, { ban_reason: err.ban_reason });
+                return;
+            }
+            if (!sessR.ok) throw new Error('load');
+            const data = await sessR.json();
+            document.getElementById('twofa-toggle').checked = !!data.two_factor;
+            renderSessions(data.sessions || []);
+            renderTrusted(data.trusted_devices || []);
+            if (pendR.ok) {
+                const pend = await pendR.json();
+                renderPending(pend.pending || []);
+            }
+        } catch (e) { toast(t('err_load'), { type: 'error' }); }
+    }
+    const AUTH_PASSWORD_RE = /^[\x21-\x7E\u0400-\u04FF]+$/;
+    const AUTH_PASSWORD_MIN = 8;
+    const AUTH_PASSWORD_MAX = 128;
+    const WEAK_PASSWORD_EXACT = new Set([
+        'password', 'password1', 'password12', 'password123', 'password1234',
+        '12345678', '123456789', '1234567890', 'qwerty12', 'qwertyui', 'admin123',
+        'letmein1', 'welcome1', 'пароль12', 'пароль123'
+    ]);
+
+    function pwHasLetter(p) { return /[a-zA-Z\u0400-\u04FF]/.test(p); }
+    function pwHasDigit(p) { return /\d/.test(p); }
+    function pwHasUpper(p) { return /[A-Z]/.test(p); }
+    function pwHasSpecial(p) { return /[^a-zA-Z0-9\u0400-\u04FF]/.test(p); }
+
+    function passwordLooksRepetitive(p) {
+        if (/(.)\1{3,}/.test(p)) return true;
+        if (/(.{2,4})\1{2,}/i.test(p)) return true;
+        if (/(?:0123|1234|2345|3456|4567|5678|6789|abcd|bcde|cdef|qwert|йцуке|фыва)/i.test(p)) return true;
+        if (/(?:123|321|111|000|999)$/.test(p)) return true;
+        if (p.length < 14 && new Set(p).size / p.length < 0.45) return true;
+        return false;
+    }
+
+    function passwordMeetsMinimum(p) {
+        if (!p || p.length < AUTH_PASSWORD_MIN || p.length > AUTH_PASSWORD_MAX) return false;
+        if (!AUTH_PASSWORD_RE.test(p)) return false;
+        if (!pwHasLetter(p) || !pwHasDigit(p)) return false;
+        if (!pwHasUpper(p) && !pwHasSpecial(p)) return false;
+        if (WEAK_PASSWORD_EXACT.has(p.toLowerCase())) return false;
+        return true;
+    }
+
+    function passwordStrengthLevel(p) {
+        if (!p) return { level: 'weak', ok: false, reason: 'empty' };
+        if (p.length < AUTH_PASSWORD_MIN) return { level: 'weak', ok: false, reason: 'short' };
+        if (p.length > AUTH_PASSWORD_MAX) return { level: 'weak', ok: false, reason: 'long' };
+        if (!AUTH_PASSWORD_RE.test(p)) return { level: 'weak', ok: false, reason: 'chars' };
+        if (WEAK_PASSWORD_EXACT.has(p.toLowerCase())) return { level: 'weak', ok: false, reason: 'common' };
+        const hasLetter = pwHasLetter(p);
+        const hasDigit = pwHasDigit(p);
+        const hasUpper = pwHasUpper(p);
+        const hasSpecial = pwHasSpecial(p);
+        const repetitive = passwordLooksRepetitive(p);
+        if (!hasLetter || !hasDigit || (!hasUpper && !hasSpecial)) {
+            return { level: 'weak', ok: false, reason: 'need_mix' };
+        }
+        const uniq = new Set(p).size / p.length;
+        if (hasUpper && hasSpecial && !repetitive) return { level: 'strong', ok: true, reason: null };
+        if (p.length >= 12 && hasUpper && hasSpecial && !repetitive) return { level: 'strong', ok: true, reason: null };
+        if (p.length >= 14 && (hasUpper || hasSpecial) && !repetitive && uniq >= 0.5) {
+            return { level: 'strong', ok: true, reason: null };
+        }
+        return { level: 'medium', ok: true, reason: null };
+    }
+
+    function sseStreamUrl() {
+        const t = encodeURIComponent(CSRF || '');
+        return '/api/session/stream?t=' + t;
+    }
+
+    function updatePwdStrengthUi() {
+        const fill = document.getElementById('pwd-strength-fill');
+        const label = document.getElementById('pwd-strength-label');
+        if (!fill || !label) return;
+        const p = document.getElementById('pwd-new').value;
+        const { level, reason } = passwordStrengthLevel(p);
+        fill.className = 'pwd-strength-fill' + (p ? ' ' + level : '');
+        const hintKeys = { chars: 'pwd_strength_chars', short: 'pwd_strength_short', need_mix: 'pwd_strength_need_mix', common: 'pwd_strength_common' };
+        if (!p) label.textContent = t('pwd_strength_hint');
+        else if (reason && hintKeys[reason]) label.textContent = t(hintKeys[reason]);
+        else label.textContent = { weak: t('pwd_strength_weak'), medium: t('pwd_strength_medium'), strong: t('pwd_strength_strong') }[level];
+    }
+
+    function updatePwdMatchUi() {
+        const hint = document.getElementById('pwd-match-hint');
+        if (!hint) return;
+        const newP = document.getElementById('pwd-new').value;
+        const confirmP = document.getElementById('pwd-confirm').value;
+        if (!confirmP) { hint.hidden = true; return; }
+        hint.hidden = false;
+        const match = newP === confirmP;
+        hint.textContent = match ? t('pwd_match_ok') : t('pwd_match_bad');
+        hint.className = 'pwd-match-hint ' + (match ? 'ok' : 'bad');
+    }
+
+    function togglePwd(inputId, btn) {
+        const inp = document.getElementById(inputId);
+        if (!inp || !btn) return;
+        const eyeOn = btn.querySelector('.eye-on');
+        const eyeOff = btn.querySelector('.eye-off');
+        const showKey = 'data-i18n-aria';
+        if (inp.type === 'password') {
+            inp.type = 'text';
+            if (eyeOn) eyeOn.style.display = 'block';
+            if (eyeOff) eyeOff.style.display = 'none';
+            btn.setAttribute('aria-label', t('pwd_hide'));
+            btn.setAttribute('title', t('pwd_hide'));
+            btn.setAttribute(showKey, 'pwd_hide');
+            btn.setAttribute('data-i18n-title', 'pwd_hide');
+        } else {
+            inp.type = 'password';
+            if (eyeOn) eyeOn.style.display = 'none';
+            if (eyeOff) eyeOff.style.display = 'block';
+            btn.setAttribute('aria-label', t('pwd_show'));
+            btn.setAttribute('title', t('pwd_show'));
+            btn.setAttribute(showKey, 'pwd_show');
+            btn.setAttribute('data-i18n-title', 'pwd_show');
+        }
+    }
+
+    function resetPwdVisibility() {
+        ['pwd-old', 'pwd-new', 'pwd-confirm'].forEach(id => {
+            const inp = document.getElementById(id);
+            const btn = inp?.closest('.pwd-input-wrap')?.querySelector('.toggle-pwd-btn');
+            if (!inp || !btn) return;
+            inp.type = 'password';
+            const eyeOn = btn.querySelector('.eye-on');
+            const eyeOff = btn.querySelector('.eye-off');
+            if (eyeOn) eyeOn.style.display = 'none';
+            if (eyeOff) eyeOff.style.display = 'block';
+            btn.setAttribute('aria-label', t('pwd_show'));
+            btn.setAttribute('title', t('pwd_show'));
+            btn.setAttribute('data-i18n-aria', 'pwd_show');
+            btn.setAttribute('data-i18n-title', 'pwd_show');
+        });
+    }
+
+    function bindNoPastePasswordFields() {
+        document.querySelectorAll('.pwd-no-paste').forEach(el => {
+            el.addEventListener('paste', e => e.preventDefault());
+            el.addEventListener('drop', e => e.preventDefault());
+            el.addEventListener('keydown', e => {
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') e.preventDefault();
+                if (e.shiftKey && e.key === 'Insert') e.preventDefault();
+            });
+        });
+        document.getElementById('pwd-new')?.addEventListener('input', () => {
+            updatePwdStrengthUi();
+            updatePwdMatchUi();
+        });
+        document.getElementById('pwd-confirm')?.addEventListener('input', updatePwdMatchUi);
+    }
+    async function changePassword() {
+        const oldP = document.getElementById('pwd-old').value;
+        const newP = document.getElementById('pwd-new').value;
+        const confirmP = document.getElementById('pwd-confirm').value;
+        if (oldP === '' || newP === '' || confirmP === '') { toast(t('pwd_err_fill'), { type: 'error' }); return; }
+        if (newP !== confirmP) { toast(t('pwd_err_match'), { type: 'error' }); return; }
+        if (oldP === newP) { toast(t('pwd_err_same'), { type: 'error' }); return; }
+        if (!passwordMeetsMinimum(newP)) { toast(t('pwd_err_weak'), { type: 'error' }); return; }
+        const btn = document.getElementById('pwd-save-btn');
+        btn.disabled = true;
+        try {
+            const r = await fetch('/api/security/password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
+                credentials: 'same-origin',
+                body: JSON.stringify({ old_password: oldP, new_password: newP, confirm_password: confirmP })
+            });
+            const data = await r.json().catch(() => ({}));
+            if (!r.ok) {
+                toast(data.msg || t('err_save'), { type: 'error' });
+                return;
+            }
+            document.getElementById('pwd-old').value = '';
+            document.getElementById('pwd-new').value = '';
+            document.getElementById('pwd-confirm').value = '';
+            resetPwdVisibility();
+            updatePwdStrengthUi();
+            updatePwdMatchUi();
+            toast(t('pwd_ok'));
+            if (data.vault_hint) toast(t('pwd_vault_hint'), { type: 'error', ms: 8000 });
+        } catch (e) {
+            toast(t('err_save'), { type: 'error' });
+        } finally {
+            btn.disabled = false;
+        }
+    }
+    async function saveTwoFactor() {
+        const on = document.getElementById('twofa-toggle').checked;
+        try {
+            const r = await fetch('/api/security/settings', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
+                body: JSON.stringify({ two_factor: on })
+            });
+            if (!r.ok) throw new Error('save');
+            toast(on ? t('twofa_on') : t('twofa_off'));
+        } catch (e) {
+            document.getElementById('twofa-toggle').checked = !on;
+            toast(t('err_save'), { type: 'error' });
+        }
+    }
+    async function revokeSession(sid) {
+        if (!await ZzUi.confirm({ message: t('confirm_revoke'), danger: true })) return;
+        const r = await fetch('/api/security/sessions/revoke', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
+            body: JSON.stringify({ sid })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (data.logout) { window.location.replace('/'); return; }
+        toast(t('revoked')); loadSecurity();
+    }
+    async function revokeOthers() {
+        if (!await ZzUi.confirm({ message: t('confirm_revoke_others'), danger: true })) return;
+        await fetch('/api/security/sessions/revoke_others', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
+            body: JSON.stringify({})
+        });
+        toast(t('revoked_all')); loadSecurity();
+    }
+    async function revokeTrusted(token, isCurrent) {
+        const msg = isCurrent ? t('confirm_revoke_trusted_current') : t('confirm_revoke_trusted');
+        if (!await ZzUi.confirm({ message: msg, danger: true })) return;
+        const r = await fetch('/api/security/trusted/revoke', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
+            body: JSON.stringify({ token })
+        });
+        if (!r.ok) { toast(t('err_load'), { type: 'error' }); return; }
+        toast(t('revoked_trusted')); loadSecurity();
+    }
+    async function approveLogin(challengeId) {
+        try {
+            const r = await fetch('/api/security/login/approve', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
+                body: JSON.stringify({ challenge_id: challengeId })
+            });
+            if (r.ok) { toast(t('approved')); loadSecurity(); }
+            else toast(t('approve_fail'), { type: 'error' });
+        } catch (e) { toast(t('approve_fail'), { type: 'error' }); }
+    }
+    async function denyLogin(challengeId) {
+        if (!await ZzUi.confirm({ message: t('confirm_deny'), danger: true })) return;
+        try {
+            const r = await fetch('/api/security/login/deny', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
+                body: JSON.stringify({ challenge_id: challengeId })
+            });
+            if (r.ok) { toast(t('denied')); loadSecurity(); }
+            else toast(t('deny_fail'), { type: 'error' });
+        } catch (e) { toast(t('deny_fail'), { type: 'error' }); }
+    }
+    async function askLogout() {
+        if (!await ZzUi.confirm({ message: t('logout_q') })) return;
+        try { await fetch('/logout', { method: 'POST', headers: { 'X-CSRF-Token': CSRF } }); } catch (e) {}
+        window.location.replace('/');
+    }
+
+    let sessionEventSource = null;
+    let sseHealthIv = null;
+    let sseLastAlive = 0;
+    let sseConnectStarted = 0;
+    let sessionStreamStopping = false;
+    let sseReconnectTimer = null;
+    let sseReconnectDelay = 1500;
+    const SSE_STALE_MS = 11000;
+    const SSE_CONNECT_FAIL_MS = 1800;
+
+    function setServerStatus(online) {
+        const btn = document.getElementById('logout-btn');
+        if (!btn) return;
+        btn.classList.toggle('status-live', !!online);
+        btn.classList.toggle('status-offline', !online);
+    }
+
+    function stopSseHealthWatch() {
+        if (sseHealthIv) { clearInterval(sseHealthIv); sseHealthIv = null; }
+    }
+
+    function startSseHealthWatch() {
+        stopSseHealthWatch();
+        sseHealthIv = setInterval(() => {
+            if (sessionStreamStopping) return;
+            const es = sessionEventSource;
+            const now = Date.now();
+            if (!es) { setServerStatus(false); return; }
+            if (es.readyState === EventSource.OPEN) {
+                if (!sseLastAlive || (now - sseLastAlive) < SSE_STALE_MS) setServerStatus(true);
+                else setServerStatus(false);
+                return;
+            }
+            if (es.readyState === EventSource.CONNECTING) {
+                if (!sseLastAlive && (now - sseConnectStarted) > SSE_CONNECT_FAIL_MS) setServerStatus(false);
+                else if (sseLastAlive && (now - sseLastAlive) > 900) setServerStatus(false);
+                if ((now - sseConnectStarted) > 8000) {
+                    try { es.close(); } catch (e) {}
+                    scheduleSessionStreamReconnect();
+                }
+                return;
+            }
+            setServerStatus(false);
+        }, 900);
+    }
+
+    function markSseAlive() { sseLastAlive = Date.now(); setServerStatus(true); }
+
+    function scheduleSessionStreamReconnect() {
+        if (sessionStreamStopping || sseReconnectTimer) return;
+        setServerStatus(false);
+        sseReconnectTimer = setTimeout(() => {
+            sseReconnectTimer = null;
+            setupSessionStream();
+        }, sseReconnectDelay);
+        sseReconnectDelay = Math.min(Math.round(sseReconnectDelay * 1.35), 12000);
+    }
+
+    function handleLoginChallenge() {
+        loadSecurity();
+    }
+
+    function forceSessionLogout(reason, data) {
+        data = data || {};
+        if (data.sid && MY_SESSION_SID && data.sid !== MY_SESSION_SID) return;
+        if (sessionStreamStopping) return;
+        sessionStreamStopping = true;
+        stopSseHealthWatch();
+        if (sseReconnectTimer) { clearTimeout(sseReconnectTimer); sseReconnectTimer = null; }
+        if (sessionEventSource) { try { sessionEventSource.close(); } catch (e) {} sessionEventSource = null; }
+        const msgs = {
+            banned: t('account_banned'),
+            deleted: t('account_deleted'),
+            revoked: t('session_revoked'),
+            wipe: t('session_ended'),
+        };
+        let msg = msgs[reason] || t('session_ended');
+        if (reason === 'banned' && data.ban_reason) msg += '\n' + data.ban_reason;
+        toast(msg, { type: 'error', ms: 5000 });
+        window.location.replace('/');
+    }
+
+    function setupSessionStream() {
+        if (sessionStreamStopping) return;
+        if (sseReconnectTimer) { clearTimeout(sseReconnectTimer); sseReconnectTimer = null; }
+        if (sessionEventSource) { try { sessionEventSource.close(); } catch (e) {} sessionEventSource = null; }
+        sseConnectStarted = Date.now();
+        sseLastAlive = 0;
+        sessionEventSource = new EventSource(sseStreamUrl(), { withCredentials: true });
+        startSseHealthWatch();
+        sessionEventSource.onopen = () => { sseReconnectDelay = 1500; markSseAlive(); };
+        sessionEventSource.onmessage = (e) => {
+            markSseAlive();
+            try {
+                const data = JSON.parse(e.data);
+                if (data.type === 'ping') return;
+                if (data.type === 'logout') forceSessionLogout(data.reason, data);
+                if (data.type === 'login_challenge') handleLoginChallenge(data);
+                if (data.type === 'refresh') loadSecurity();
+            } catch (err) {}
+        };
+        sessionEventSource.onerror = () => {
+            if (sessionStreamStopping) return;
+            setServerStatus(false);
+            if (sessionEventSource && sessionEventSource.readyState === EventSource.CLOSED) {
+                scheduleSessionStreamReconnect();
+            }
+        };
+    }
+
+    function updateUserBadge(user, isAdmin) {
+        const badge = document.getElementById('user-badge');
+        if (!badge) return;
+        const adminTag = isAdmin ? ` <span class="admin-badge">${t('admin_badge')}</span>` : '';
+        badge.innerHTML = escapeHtml((user || '').toUpperCase()) + adminTag;
+    }
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('#lang-menu-btn') && !e.target.closest('#lang-dropdown'))
+            document.getElementById('lang-dropdown')?.classList.remove('show');
+    });
+
+    initTheme();
+    initAndroidShell();
+    bindNoPastePasswordFields();
+    applyI18n();
+    updateIcons();
+    window.addEventListener('storage', (e) => {
+        if (e.key === 'theme') { initTheme(); updateIcons(); }
+        if (e.key === 'lang' && e.newValue && TRANSLATIONS[e.newValue]) setLang(e.newValue);
+    });
+    fetch('/sync_all?bootstrap=1', { credentials: 'same-origin' })
+        .then(r => r.ok ? r.json() : null)
+        .then(d => { if (d && d.user) updateUserBadge(d.user, !!d.is_admin); })
+        .catch(() => {});
+    loadSecurity();
+    setupSessionStream();
+    setInterval(loadSecurity, 12000);
+    </script>
+</body>
+</html>
