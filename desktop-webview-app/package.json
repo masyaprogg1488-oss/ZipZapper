@@ -1,0 +1,14 @@
+{
+  "name": "zipzapper-desktop-webview",
+  "version": "1.0.0",
+  "description": "Native desktop WebView shell for ZipZapper",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "author": "ZipZapper",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^31.0.2"
+  }
+}
