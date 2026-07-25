@@ -209,122 +209,16 @@ class MainActivity : AppCompatActivity() {
 
 
     @SuppressLint("SetJavaScriptEnabled")
-
     private fun setupWebView() {
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
 
         webView.settings.apply {
-
             javaScriptEnabled = true
-
             domStorageEnabled = true
-
             databaseEnabled = true
-
-            allowFileAccess = true
-
             mediaPlaybackRequiresUserGesture = false
-
-            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-
-            cacheMode = WebSettings.LOAD_DEFAULT
-
-            userAgentString = "ZipZapper-Android/1.1 $userAgentString"
-
         }
-
-
-
-        webView.addJavascriptInterface(NativeBridge(), "ZZNative")
-
-
-
-        webView.webViewClient = ZZWebViewClient(
-
-            certManager = certManager,
-
-            getAllowedHost = { allowedServerHost },
-
-            isPrivateLanHost = { isAllowedLocalHost(it) },
-
-            onLoadFinished = { url -> handlePageFinished(url) },
-
-            onMainFrameError = { msg -> handleConnectFailure(msg) },
-
-            onSslRejected = { host -> handleConnectFailure("Certificate not trusted for $host") },
-
-            onInterceptDownload = { absoluteUrl ->
-
-                runOnUiThread { handleWebDownload(absoluteUrl, null, null) }
-
-            },
-
-            onFirstFingerprint = { host, new, proceed, cancel ->
-
-                val fpPreview = new.chunked(4).joinToString(" ").take(95)
-
-                runOnUiThread {
-
-                    AlertDialog.Builder(this)
-
-                        .setTitle("Trust ZipZapper server?")
-
-                        .setMessage(
-
-                            "First connection to \"$host\".\n\n" +
-
-                            "Fingerprint: $fpPreview...\n\n" +
-
-                            "Only trust this if it matches the server shown on your PC."
-
-                        )
-
-                        .setPositiveButton("Trust") { _, _ -> proceed() }
-
-                        .setNegativeButton("Cancel") { _, _ -> cancel() }
-
-                        .setCancelable(false)
-
-                        .show()
-
-                }
-
-            },
-
-            onFingerprintMismatch = { host, stored, new, proceed, cancel ->
-
-                runOnUiThread {
-
-                    AlertDialog.Builder(this)
-
-                        .setTitle("Certificate fingerprint changed")
-
-                        .setMessage(
-
-                            "The TLS certificate for \"$host\" has changed.\n\n" +
-
-                            "Stored:  ${stored.take(24)}…\n" +
-
-                            "New:     ${new.take(24)}…\n\n" +
-
-                            "Trust the new certificate?"
-
-                        )
-
-                        .setPositiveButton("Trust & update") { _, _ -> proceed() }
-
-                        .setNegativeButton("Cancel") { _, _ -> cancel() }
-
-                        .setCancelable(false)
-
-                        .show()
-
-                }
-
-            }
-
-        )
-
-
 
         webView.webChromeClient = object : WebChromeClient() {
 
@@ -1458,4 +1352,3 @@ class MainActivity : AppCompatActivity() {
     }
 
 }
-

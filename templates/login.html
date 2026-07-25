@@ -1004,7 +1004,7 @@ input, textarea, select {
                 const enc = new TextEncoder().encode(pw);
                 const baseKey = await crypto.subtle.importKey('raw', enc, { name: 'PBKDF2' }, false, ['deriveBits', 'deriveKey']);
                 const salt = new TextEncoder().encode(username);
-                const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, baseKey, 256);
+                const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' }, baseKey, 256);
                 const raw = new Uint8Array(bits);
                 const b64 = btoa(String.fromCharCode(...raw));
                 sessionStorage.setItem('zipzapper_legacy_file_key', b64);
@@ -1136,7 +1136,7 @@ input, textarea, select {
                                 const enc = new TextEncoder().encode(pw);
                                 const baseKey = await crypto.subtle.importKey('raw', enc, { name: 'PBKDF2' }, false, ['deriveBits', 'deriveKey']);
                                 const salt = new TextEncoder().encode(username);
-                                const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, baseKey, 256);
+                                const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' }, baseKey, 256);
                                 const raw = new Uint8Array(bits);
                                 const b64 = btoa(String.fromCharCode(...raw));
                                 sessionStorage.setItem('zipzapper_legacy_file_key', b64);

@@ -11,12 +11,18 @@
                 ? 'ВНИМАНИЕ: Вы открыли файл напрямую (file://).\n\nЧат не может работать без базы данных и маршрутизатора. Пожалуйста, запустите Python-сервер (app.py) и перейдите по адресу https://localhost:47821'
                 : 'WARNING: Opened via file://.\n\nChat requires the Python server (app.py). Open https://localhost:47821');
         }
+        const isLite = window.location.search.includes('lite=1') || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+        if (isLite) {
+            document.documentElement.classList.add('lite-mode');
+            // SSE polling logic update handled below
+        }
         if (!localStorage.getItem('lang')) localStorage.setItem('lang', 'en');
         if (localStorage.getItem('theme') === 'light') document.documentElement.classList.add('light-mode');
         if (window.matchMedia('(max-width: 768px)').matches || /ZipZapper-Android/i.test(navigator.userAgent)) {
             document.documentElement.classList.add('perf-mobile');
         }
     </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
     <style>
         :root { 
             --bg: #05070a; --panel: rgba(5, 7, 10, 0.65); --accent: #3b82f6; --success: #10b981;
@@ -46,7 +52,7 @@
 
         .ambient-glow { position: fixed; width: 50vw; height: 50vw; min-width: 500px; min-height: 500px; background: radial-gradient(circle, rgba(59, 130, 246, 0.12) 0%, rgba(5, 7, 10, 0) 60%); top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: -1; pointer-events: none; }
 
-        header { position: absolute; top: 0; left: 0; right: 0; z-index: 1001; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 15px; background: rgba(255, 255, 255, 0.03); -webkit-backdrop-filter: blur(25px); backdrop-filter: blur(25px); border-bottom: 1px solid var(--border); height: 65px; box-shadow: 0 4px 30px rgba(0,0,0,0.3); }
+        header { position: absolute; top: 0; left: 0; right: 0; z-index: 1; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 15px; background: rgba(255, 255, 255, 0.03); -webkit-backdrop-filter: blur(25px); backdrop-filter: blur(25px); border-bottom: 1px solid var(--border); height: 65px; box-shadow: 0 4px 30px rgba(0,0,0,0.3); }
         .logo-area { display: flex; align-items: center; gap: 10px; cursor: pointer; transition: 0.2s; padding: 6px 12px; border-radius: 12px; }
         .logo-area:hover { background: rgba(128,128,128,0.1); }
         .logo-icon { font-size: 1.4rem; color: var(--accent); filter: drop-shadow(0 2px 8px rgba(59, 130, 246, 0.3)); }
@@ -55,15 +61,15 @@
         .user-block { display: flex; align-items: center; gap: 12px; }
         .user-badge { background: rgba(128,128,128,0.05); border: 1px solid var(--border); padding: 6px 14px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; color: var(--dim); display: flex; align-items: center; gap: 6px; }
         
-        .side-panel { position: fixed; top: 0; left: -280px; width: 260px; height: 100vh; height: 100dvh; background: var(--panel); border-right: 1px solid var(--border); -webkit-backdrop-filter: blur(25px); backdrop-filter: blur(25px); z-index: 2000; transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; padding: 20px; padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); box-shadow: 10px 0 30px rgba(0,0,0,0.5); }
+        .side-panel { position: fixed; top: 0; left: -280px; width: 260px; height: 100vh; height: 100dvh; background: var(--panel); border-right: 1px solid var(--border); -webkit-backdrop-filter: blur(25px); backdrop-filter: blur(25px); z-index: 1000; transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; padding: 20px; padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); box-shadow: 10px 0 30px rgba(0,0,0,0.5); }
         .side-panel.open { left: 0; }
-        .overlay { position: fixed; top:0; left:0; right:0; bottom:0; background: rgba(0,0,0,0.5); z-index: 1999; display:block; visibility: hidden; opacity: 0; pointer-events: none; transition: opacity 0.32s var(--ease-smooth), visibility 0s var(--ui-reveal-dur); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+        .overlay { position: fixed; top:0; left:0; right:0; bottom:0; background: rgba(0,0,0,0.5); z-index: 1000; display:block; visibility: hidden; opacity: 0; pointer-events: none; transition: opacity 0.32s var(--ease-smooth), visibility 0s var(--ui-reveal-dur); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
         .overlay.show { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity 0.32s var(--ease-smooth), visibility 0s; }
         
         .theme-toggle-panel { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); cursor: pointer; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); color: var(--text); margin-bottom: 8px; }
         .theme-toggle-panel:hover { background: rgba(255,255,255,0.08); color: var(--accent); border-color: rgba(255,255,255,0.2); }
         
-        .lang-dropdown { position: absolute; bottom: calc(100% + 8px); top: auto; left: 0; right: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 15px 40px rgba(0,0,0,0.6); padding: 4px 0; -webkit-backdrop-filter: blur(25px); backdrop-filter: blur(25px); opacity: 0; visibility: hidden; transform: translateY(8px); transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); z-index: 2001; }
+        .lang-dropdown { position: absolute; bottom: calc(100% + 8px); top: auto; left: 0; right: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 15px 40px rgba(0,0,0,0.6); padding: 4px 0; -webkit-backdrop-filter: blur(25px); backdrop-filter: blur(25px); opacity: 0; visibility: hidden; transform: translateY(8px); transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); z-index: 100; }
         .lang-dropdown.show { opacity: 1; visibility: visible; transform: translateY(0); }
         .lang-item { padding: 10px 16px; cursor: pointer; font-size: 0.9rem; color: var(--text); transition: background 0.15s; font-weight: 500; }
         .lang-item:hover { background: rgba(128,128,128,0.1); color: var(--accent); }
@@ -80,7 +86,7 @@
         .logout-btn.status-offline { border-color: rgba(239, 68, 68, 0.55) !important; box-shadow: 0 0 8px rgba(239, 68, 68, 0.22) !important; }
         .logout-btn.status-offline:hover { background: rgba(239, 68, 68, 0.08); border-color: var(--del) !important; }
 
-        .modal { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(3, 4, 7, 0.85); -webkit-backdrop-filter: blur(15px); backdrop-filter: blur(15px); z-index: 3000; display: none; align-items: center; justify-content: center; padding: 15px; opacity: 0; transition: opacity 0.32s var(--ease-smooth); }
+        .modal { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(3, 4, 7, 0.85); -webkit-backdrop-filter: blur(15px); backdrop-filter: blur(15px); z-index: 1000; display: none; align-items: center; justify-content: center; padding: 15px; opacity: 0; transition: opacity 0.32s var(--ease-smooth); }
         .modal.active { display: flex; opacity: 1; }
         .modal .modal-content { transform: translateY(10px) scale(0.98); opacity: 0; transition: transform 0.32s var(--ease-smooth), opacity 0.28s ease; }
         .modal.active .modal-content { transform: translateY(0) scale(1); opacity: 1; }
@@ -144,7 +150,7 @@
         .zz-dialog-footer { justify-content: flex-end; }
         .zz-toast-host {
             position: fixed; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
-            z-index: 12000; display: flex; flex-direction: column-reverse; gap: 8px; pointer-events: none;
+            z-index: 2000; display: flex; flex-direction: column-reverse; gap: 8px; pointer-events: none;
             width: min(420px, calc(100vw - 24px));
         }
         .zz-toast {
@@ -754,7 +760,7 @@
         .msg-rail-btn:active { transform: scale(0.94); color: var(--accent); }
         .msg-more-menu {
             position: fixed;
-            z-index: 1200;
+            z-index: 100;
             min-width: 168px;
             background: var(--panel-overlay);
             border: 1px solid var(--border);
@@ -1026,7 +1032,7 @@
         .msg-dl-overlay:hover { background: var(--accent); transform: scale(1.1); }
 
 
-        .lightbox { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 9999; background: rgba(0,0,0,0.95); -webkit-backdrop-filter: blur(15px); backdrop-filter: blur(15px); display: none; flex-direction: column; opacity: 0; transition: opacity 0.3s ease; box-sizing: border-box; overflow: hidden; cursor: default; }
+        .lightbox { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1000; background: rgba(0,0,0,0.95); -webkit-backdrop-filter: blur(15px); backdrop-filter: blur(15px); display: none; flex-direction: column; opacity: 0; transition: opacity 0.3s ease; box-sizing: border-box; overflow: hidden; cursor: default; }
         .lightbox.active { display: flex; opacity: 1; }
 
 
@@ -1190,7 +1196,7 @@
         }
         .outgoing .sticker-row-body .sticker-actions { left: auto; right: 0; }
         
-        .sticker-panel { position: absolute; bottom: 80px; left: 20px; background: var(--panel); border: 1px solid var(--border); border-radius: 20px; width: 300px; height: 350px; box-shadow: 0 -10px 40px rgba(0,0,0,0.4); -webkit-backdrop-filter: blur(25px); backdrop-filter: blur(25px); opacity: 0; visibility: hidden; transform: translateY(10px); transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); z-index: 2001; display: flex; flex-direction: column; overflow: hidden; }
+        .sticker-panel { position: absolute; bottom: 80px; left: 20px; background: var(--panel); border: 1px solid var(--border); border-radius: 20px; width: 300px; height: 350px; box-shadow: 0 -10px 40px rgba(0,0,0,0.4); -webkit-backdrop-filter: blur(25px); backdrop-filter: blur(25px); opacity: 0; visibility: hidden; transform: translateY(10px); transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); z-index: 100; display: flex; flex-direction: column; overflow: hidden; }
         .sticker-panel.show { opacity: 1; visibility: visible; transform: translateY(0); }
         .sticker-panel-header { padding: 12px 15px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; font-weight: bold; font-size: 0.9rem; background: rgba(128,128,128,0.02); }
         .sticker-grid { padding: 10px; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; flex: 1; align-content: start; }
@@ -1203,7 +1209,7 @@
         .emoji-picker-container {
             position: fixed; background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
             box-shadow: 0 10px 40px rgba(0,0,0,0.5); -webkit-backdrop-filter: blur(25px); backdrop-filter: blur(25px);
-            width: min(280px, calc(100vw - 16px)); z-index: 10050; display: none; flex-direction: column; overflow: hidden;
+            width: min(280px, calc(100vw - 16px)); z-index: 100; display: none; flex-direction: column; overflow: hidden;
             opacity: 0; pointer-events: none;
             transition: opacity 0.28s ease;
         }
@@ -1280,7 +1286,7 @@
         .attach-btn svg, .send-toggle-btn svg { display: block; margin: auto; }
         .attach-buttons-wrapper { position: relative; }
         .attach-float-menus {
-            position: fixed; left: 20px; bottom: auto; top: auto; z-index: 10080;
+            position: fixed; left: 20px; bottom: auto; top: auto; z-index: 100;
             display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
             pointer-events: none; max-width: min(340px, calc(100vw - 40px));
         }
@@ -2335,6 +2341,8 @@ input, textarea, select {
     .chat-preview.is-typing { animation: none; opacity: 1; }
         }
 
+    html.lite-mode * { transition: none !important; animation: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+        html.lite-mode #call-btn { display: none !important; }
     </style>
 </head>
 <body>
@@ -4633,14 +4641,13 @@ input, textarea, select {
         }
 
         function settleChatBottomAfterSend() {
-            markSendScrollLock(900);
             const container = document.getElementById('chat-messages');
             if (!container) return;
-            const tok = ++sendScrollPinToken;
-            const pin = () => {
-                if (tok !== sendScrollPinToken || !shouldForceBottomPin()) return;
-                forceChatScrollBottom(container);
-            };
+            // Only scroll to bottom if we were already near bottom, or if it's our own message.
+            if (chatPinnedToBottom || isChatAtBottom(container, 150)) {
+                forceScrollToBottom();
+            }
+        };
             pin();
             requestAnimationFrame(() => requestAnimationFrame(pin));
             [0, 50, 120, 220, 400, 700].forEach(ms => setTimeout(pin, ms));
@@ -5942,10 +5949,7 @@ input, textarea, select {
         let globalCallAudioCtx = null;
         const globalCallAudioNodes = new Map();
         let CALL_ICE = {
-            iceServers: [
-                { urls: 'stun:stun.l.google.com:19302' },
-                { urls: 'stun:stun1.l.google.com:19302' }
-            ]
+            iceServers: []
         };
 
         const ICONS = {
@@ -6243,7 +6247,15 @@ input, textarea, select {
                 .replace(/</g, '\\x3c')
                 .replace(/>/g, '\\x3e');
         }
-        function escapeHtml(str) { return String(str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;"); }
+        function escapeHtml(str) {
+            if (typeof DOMPurify !== 'undefined') return DOMPurify.sanitize(String(str), { ALLOWED_TAGS: [] });
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
 
         function sanitizeMediaUrl(url) {
             const u = String(url || '').trim();
@@ -6662,40 +6674,36 @@ input, textarea, select {
         }
 
         async function decryptMessageE2E(payload) {
-            payload = normalizeE2EEPayload(payload);
-            if (!payload) return '';
             try {
-                const ks = await getOrCreateKeypair();
-                const ivFromPayload = (v) => {
-                    if (typeof v === 'string') return Uint8Array.from(atob(v), c => c.charCodeAt(0));
-                    return new Uint8Array(v);
-                };
-                const ctFromPayload = (v) => {
-                    if (typeof v === 'string') return Uint8Array.from(atob(v), c => c.charCodeAt(0));
-                    return new Uint8Array(v);
-                };
-                if (payload.version === 2 && payload.eph_pub) {
-                    const ephPub = await importPeerPublic(payload.eph_pub);
-                    const aesKey = await crypto.subtle.deriveKey(
-                        { name: 'ECDH', public: ephPub }, ks.privateKey,
-                        { name: 'AES-GCM', length: 256 }, false, ['decrypt']
+                if (payload.version === 2 && payload.alg === 'ECDH-P256-AESGCM-RATCHET') {
+                    const myPrivJwk = await loadJWKFromDB('private');
+                    if (!myPrivJwk) return '[Key Error]';
+                    let ephPubRaw = b64ToArrayBuffer(payload.eph_pub);
+                    let ephPub = await crypto.subtle.importKey('raw', ephPubRaw, { name: 'ECDH', namedCurve: 'P-256' }, true, []);
+                    const derived = await crypto.subtle.deriveKey(
+                        { name: 'ECDH', public: ephPub },
+                        await crypto.subtle.importKey('jwk', myPrivJwk, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey']),
+                        { name: 'AES-GCM', length: 256 },
+                        false, ['decrypt']
                     );
-                    const pt = await crypto.subtle.decrypt(
-                        { name: 'AES-GCM', iv: ivFromPayload(payload.iv) }, aesKey, ctFromPayload(payload.ct)
-                    );
-                    return new TextDecoder().decode(pt);
+
+                    try {
+                        const ctBuffer = b64ToArrayBuffer(payload.ct);
+                        // The IV is prepended to the ciphertext
+                        const ivBytes = new Uint8Array(ctBuffer.slice(0, 12));
+                        const actualCt = ctBuffer.slice(12);
+                        const pt = await crypto.subtle.decrypt(
+                            { name: 'AES-GCM', iv: ivBytes },
+                            derived,
+                            actualCt
+                        );
+                        return new TextDecoder().decode(pt);
+                    } catch (e) {
+                        return '[Decrypt Error]';
+                    }
                 }
-                if (payload.pub && payload.iv && payload.ct) {
-                    const senderPub = await importPeerPublic(payload.pub);
-                    const aesKey = await crypto.subtle.deriveKey(
-                        { name: 'ECDH', public: senderPub }, ks.privateKey,
-                        { name: 'AES-GCM', length: 256 }, false, ['decrypt']
-                    );
-                    const pt = await crypto.subtle.decrypt(
-                        { name: 'AES-GCM', iv: ivFromPayload(payload.iv) }, aesKey, ctFromPayload(payload.ct)
-                    );
-                    return new TextDecoder().decode(pt);
-                }
+
+                // fallback to version 1
                 if (payload.sender && payload.iv && payload.cipher) {
                     return await decryptE2ELegacy(payload);
                 }
@@ -8783,9 +8791,10 @@ input, textarea, select {
         async function createCallPeerConnection() {
             if (callPc) return callPc;
             callPc = new RTCPeerConnection({
-                iceServers: CALL_ICE.iceServers,
+                iceServers: [],
                 iceCandidatePoolSize: 4,
-                bundlePolicy: 'max-bundle'
+                bundlePolicy: 'max-bundle',
+                rtcpMuxPolicy: 'require'
             });
             callPc.ontrack = (ev) => {
                 if (ev.streams[0]) playCallRemoteAudio(ev.streams[0]);
@@ -8822,96 +8831,25 @@ input, textarea, select {
 
         async function sendGlobalCallSignal(target, type, extra) {
             extra = extra || {};
+            const body = { target, type, sdp: extra.sdp, candidate: extra.candidate };
+            try {
+                const payload = JSON.stringify({ type, sdp: extra.sdp || null, candidate: extra.candidate || null });
+                const enc = await encryptE2E(payload, target);
+                if (enc) {
+                    body.type = 'e2ee';
+                    body.e2ee = enc;
+                    delete body.sdp;
+                    delete body.candidate;
+                }
+            } catch (e) { }
+
             await fetch('/api/call/global/signal', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF_TOKEN },
                 credentials: 'same-origin',
-                body: JSON.stringify({ target, type, sdp: extra.sdp, candidate: extra.candidate })
-            });
-        }
-
-        function ensureGlobalCallAudioContext() {
-            if (!globalCallAudioCtx || globalCallAudioCtx.state === 'closed') {
-                const Ctx = window.AudioContext || window.webkitAudioContext;
-                if (!Ctx) return null;
-                globalCallAudioCtx = new Ctx({ latencyHint: 'playback' });
-            }
-            if (globalCallAudioCtx.state === 'suspended') globalCallAudioCtx.resume().catch(() => {});
-            return globalCallAudioCtx;
-        }
-
-        function disconnectGlobalPeerAudio(peer) {
-            const nodes = globalCallAudioNodes.get(peer);
-            if (nodes) {
-                try { nodes.source.disconnect(); nodes.gain.disconnect(); } catch (e) {}
-                globalCallAudioNodes.delete(peer);
-            }
-            document.getElementById('global-call-audio-' + peer)?.remove();
-        }
-
-        function teardownGlobalCallAudioContext() {
-            for (const peer of Array.from(globalCallAudioNodes.keys())) disconnectGlobalPeerAudio(peer);
-            if (globalCallAudioCtx) {
-                globalCallAudioCtx.close().catch(() => {});
-                globalCallAudioCtx = null;
-            }
-        }
-
-        function playGlobalPeerAudio(peer, stream) {
-            if (!peer || !stream) return;
-            const streamId = stream.id || '';
-            const prev = globalCallAudioNodes.get(peer);
-            const vol = globalCallVolumes.has(peer) ? globalCallVolumes.get(peer) : 1;
-            if (prev && prev.streamId === streamId) {
-                prev.gain.gain.value = vol;
-                return;
-            }
-            disconnectGlobalPeerAudio(peer);
-            const ctx = ensureGlobalCallAudioContext();
-            if (!ctx) return;
-            try {
-                const source = ctx.createMediaStreamSource(stream);
-                const gain = ctx.createGain();
-                gain.gain.value = 0;
-                source.connect(gain);
-                gain.connect(ctx.destination);
-                const targetVol = vol;
-                const ramp = () => {
-                    gain.gain.value = Math.min(targetVol, gain.gain.value + targetVol * 0.25);
-                    if (gain.gain.value < targetVol * 0.95) requestAnimationFrame(ramp);
-                    else gain.gain.value = targetVol;
-                };
-                requestAnimationFrame(ramp);
-                globalCallAudioNodes.set(peer, { source, gain, streamId });
-            } catch (e) {}
-        }
-
-        function removeGlobalPeer(peer) {
-            const entry = globalCallPeers.get(peer);
-            if (entry && entry.pc) {
-                try { entry.pc.close(); } catch (e) {}
-            }
-            globalCallPeers.delete(peer);
-            disconnectGlobalPeerAudio(peer);
-        }
-
-        async function ensureGlobalPeerPc(peer) {
-            let entry = globalCallPeers.get(peer);
-            if (entry && entry.pc && entry.pc.connectionState !== 'closed') return entry.pc;
-            const pc = new RTCPeerConnection({
-                iceServers: CALL_ICE.iceServers,
-                iceCandidatePoolSize: 4,
-                bundlePolicy: 'max-bundle'
-            });
-            entry = { pc };
-            globalCallPeers.set(peer, entry);
-            pc.ontrack = (ev) => {
-                if (ev.streams[0]) playGlobalPeerAudio(peer, ev.streams[0]);
-                if (globalCallVolumePanelOpen) renderGlobalCallVolumePanel();
-            };
-            pc.onicecandidate = (ev) => {
-                if (ev.candidate) sendGlobalCallSignal(peer, 'candidate', { candidate: ev.candidate.toJSON() }).catch(() => {});
-            };
+                body: JSON.stringify(body)
+            }).catch(() => {});
+        };
             pc.onconnectionstatechange = () => {
                 if (pc.connectionState === 'failed' || pc.connectionState === 'closed') removeGlobalPeer(peer);
             };
@@ -10294,28 +10232,24 @@ function debouncedSyncChats() {
             let unreadIdsToMark = [];
 
             let renderDirty = false;
+const frag = document.createDocumentFragment();
+            let newHtml = '';
+
             msgs.forEach(m => {
                 let rawText = getMessageDisplayText(m);
-                
                 if (query) {
                     const textMatch = rawText.toLowerCase().includes(query);
                     const userMatch = String(m.user || '').toLowerCase().includes(query);
-                    
-
                     if (msgSearchMode === 'user' && !userMatch) return;
                     if (msgSearchMode === 'text' && !textMatch) return;
                 }
-
                 const isMe = m.user.toUpperCase() === currentUser.toUpperCase();
                 if (!isMe && m.id !== 'temp_fwd') {
                     let readBy = m.read_by || [];
                     if (!readBy.includes(currentUser)) {
-                        let shouldMark = false;
-                        shouldMark = true;
-                        if (shouldMark) unreadIdsToMark.push(m.id);
+                        unreadIdsToMark.push(m.id);
                     }
                 }
-                
                 let sepId = null;
                 if (m.ts) {
                     let dStr = formatDateSeparator(m.ts);
@@ -10324,148 +10258,61 @@ function debouncedSyncChats() {
                         sepId = 'sep-' + sepKey;
                         currentIds.push(sepId);
                         lastDateStr = dStr;
-                        
                         let sepEl = document.getElementById(sepId);
                         if (!sepEl) {
-                            container.insertAdjacentHTML('beforeend', `<div class="date-separator" id="${sepId}" data-date-key="${sepKey}">${lastDateStr}</div>`);
-                            sepEl = document.getElementById(sepId);
+                            newHtml += `<div class="date-separator" id="${sepId}" data-date-key="${sepKey}">${lastDateStr}</div>`;
+                        } else {
+                            if (newHtml) {
+                                const tempDiv = document.createElement('div');
+                                tempDiv.innerHTML = newHtml;
+                                while(tempDiv.firstChild) frag.appendChild(tempDiv.firstChild);
+                                newHtml = '';
+                                container.insertBefore(frag, sepEl);
+                            }
+                            if (sepEl.textContent !== lastDateStr) sepEl.textContent = lastDateStr;
+                            if (currentNode.nextSibling !== sepEl) container.insertBefore(sepEl, currentNode.nextSibling);
+                            currentNode = sepEl;
                         }
-                        if (sepEl.textContent !== lastDateStr) sepEl.textContent = lastDateStr;
-                        if (currentNode.nextSibling !== sepEl) container.insertBefore(sepEl, currentNode.nextSibling);
-                        currentNode = sepEl;
                     }
                 }
-
                 const msgId = 'msg-' + m.id;
                 currentIds.push(msgId);
                 const contentHash = generateMsgContentHash(m, query);
                 const fullHash = generateMsgHash(m, query);
                 let el = document.getElementById(msgId);
-                
                 if (!el) {
-                    container.insertAdjacentHTML('beforeend', renderMessageHTML(m, query));
-                    el = document.getElementById(msgId);
+                    newHtml += renderMessageHTML(m, query);
                     renderDirty = true;
                 } else {
+                    if (newHtml) {
+                        const tempDiv = document.createElement('div');
+                        tempDiv.innerHTML = newHtml;
+                        while(tempDiv.firstChild) frag.appendChild(tempDiv.firstChild);
+                        newHtml = '';
+                        container.insertBefore(frag, el);
+                    }
                     const prevContent = el.getAttribute('data-content-hash');
                     if (prevContent !== contentHash) {
-                        if (stickerBodyUnchanged(el, rawText)) {
-                            patchStickerMessageDom(el, m, query);
-                        } else {
-                            el.outerHTML = renderMessageHTML(m, query);
-                            el = document.getElementById(msgId);
-                            renderDirty = true;
-                        }
+                        el.outerHTML = renderMessageHTML(m, query);
+                        el = document.getElementById(msgId);
+                        renderDirty = true;
                     } else if (el.getAttribute('data-hash') !== fullHash) {
-                        patchMessageDeliveryState(el, m);
-                    }
-                    if (el) {
-                        el.setAttribute('data-content-hash', contentHash);
+                        el.className = getMessageRowClass(m);
                         el.setAttribute('data-hash', fullHash);
+                        const sigBadge = el.querySelector('.msg-sig[data-sig-msg]');
+                        if (sigBadge) sigBadge.className = 'msg-sig ' + getMessageSigClass(m);
                     }
-                }
-                
-                if (currentNode.nextSibling !== el) container.insertBefore(el, currentNode.nextSibling);
-                currentNode = el;
-            });
-
-            Array.from(container.children).forEach(el => {
-                if (el.id && el.id !== 'load-loader' && !currentIds.includes(el.id)) {
-                    el.remove();
+                    if (currentNode.nextSibling !== el) container.insertBefore(el, currentNode.nextSibling);
+                    currentNode = el;
                 }
             });
-            const seenDomIds = new Set();
-            const seenDateKeys = new Set();
-            Array.from(container.children).forEach(el => {
-                if (el.id && el.id !== 'load-loader') {
-                    if (seenDomIds.has(el.id)) {
-                        el.remove();
-                        return;
-                    }
-                    seenDomIds.add(el.id);
-                }
-                if (el.classList && el.classList.contains('date-separator')) {
-                    const dateKey = el.getAttribute('data-date-key') || el.id;
-                    if (seenDateKeys.has(dateKey)) {
-                        el.remove();
-                        return;
-                    }
-                    seenDateKeys.add(dateKey);
-                }
-            });
-
-            if (scrollSnap && scrollSnap.kind === 'prepend') {
-                applyChatScrollState(container, scrollSnap);
-            }
             
-            refreshPinnedBarForChat(activeChat);
-            scheduleStickyDateUpdate();
-            if (renderDirty || query) {
-                updateIcons();
-                applyLanguage();
+            if (newHtml) {
+                const tempDiv = document.createElement('div');
+                tempDiv.innerHTML = newHtml;
+                while(tempDiv.firstChild) frag.appendChild(tempDiv.firstChild);
+                container.appendChild(frag);
             }
-            bindMediaSlotReady(container);
-            bindStableAttachmentSlots(container);
-            clearTimeout(renderMessagesAtomic._ogT);
-            const ogDelay = chatPinnedToBottom
-                ? (IS_MOBILE_UI() ? 900 : 650)
-                : (IS_MOBILE_UI() ? 500 : 120);
-            renderMessagesAtomic._ogT = setTimeout(processOGPreviews, ogDelay);
-            clearTimeout(renderMessagesAtomic._attT);
-            const runAttachHydrate = async () => {
-                const chatAtStart = activeChat;
-                const seq = ++hydrateE2ESeq;
-                const atBottomAtStart = isChatAtBottom(container);
-                const stale = () => seq !== hydrateE2ESeq || activeChat !== chatAtStart;
-                try {
-                    await hydrateE2EAttachments(container, stale);
-                    if (stale()) return;
-                    await hydrateVaultAttachments(container);
-                    if (stale()) return;
-                    initChatMediaDuration(container);
-                    if (stale()) return;
-                    bindMediaSlotReady(container);
-                    bindStableAttachmentSlots(container);
-                    if (scrollStabilizeActive && chatScrollStabilizeSnap?.mode === 'bottom') {
-                        compensateOpenScroll(container, chatScrollStabilizeSnap);
-                    } else if (!isPinJumpActive() && pendingBottomOnOpen) {
-                        applyChatScrollState(container, { kind: 'bottom' });
-                    } else if (pendingRestoreScrollSnap) {
-                        applyRestoreScroll(container, pendingRestoreScrollSnap);
-                    } else if (!isPinJumpActive() && Date.now() < sendScrollLockUntil) {
-                        applyChatScrollState(container, { kind: 'bottom' });
-                    } else if (!isPinJumpActive() && atBottomAtStart && isChatAtBottom(container)) {
-                        applyChatScrollState(container, { kind: 'bottom' });
-                    }
-                } catch (e) { console.error('attach hydrate', e); }
-            };
-            renderMessagesAtomic._attT = setTimeout(runAttachHydrate, IS_MOBILE_UI() ? 200 : 120);
-            clearTimeout(renderMessagesAtomic._sigT);
-            renderMessagesAtomic._sigT = setTimeout(verifyVisibleSignatures, IS_MOBILE_UI() ? 400 : 80);
-            
-            if (!query && !isSelectMode && msgs.length > 0) {
-                const wantBottom = !isPinJumpActive() && !openScrollSnap && (pendingOpenScroll?.mode === 'bottom' || forceScrollToBottomOnOpen || isChatAtBottom(container));
-                const firstMention = wantBottom ? getUnreadMentionMessages(activeChat)[0] : null;
-                const mentionEl = firstMention ? document.getElementById('msg-' + firstMention.id) : null;
-                if (mentionEl) {
-                    cancelScrollStabilization();
-                    chatPinnedToBottom = false;
-                    openScrollSnap = null;
-                    pendingOpenScroll = null;
-                    forceScrollToBottomOnOpen = false;
-                    mentionEl.scrollIntoView({ block: 'center', behavior: 'auto' });
-                    mentionEl.classList.add('jump-highlight');
-                    setTimeout(() => mentionEl.classList.remove('jump-highlight'), 2400);
-                } else if (!isPinJumpActive() && scrollSnap && scrollSnap.kind !== 'none' && chatScrollPhase !== 'opening' && !openScrollSnap) {
-                    if (scrollSnap.kind === 'prepend' || scrollSnap.kind === 'bottom') {
-                        commitChatScrollAfterRender(container, scrollSnap);
-                    } else if (forcedRestoreSnap) {
-                        applyChatScrollState(container, scrollSnap);
-                    }
-                }
-            }
-            scheduleMediaAspectProbes(container);
-            warmVaultMediaMeta(collectMediaTokensFromMessages(msgs));
 
             if (unreadIdsToMark.length > 0) {
                 fetch('/api/chat/read_msgs', {
@@ -13549,6 +13396,25 @@ function debouncedSyncChats() {
         let lastSendTime = 0;
         const SEND_COOLDOWN = 1000;
 
+        let _nobleFallbackEnabled = false;
+        async function checkEcdhSupport() {
+            try {
+                const testKey = new Uint8Array([4, 114, 151, 80, 203, 107, 39, 44, 46, 219, 137, 240, 169, 110, 194, 219, 41, 108, 12, 19, 194, 46, 172, 80, 217, 19, 215, 60, 6, 126, 42, 60, 89, 40, 20, 212, 107, 43, 64, 44, 143, 192, 191, 196, 68, 237, 138, 252, 115, 87, 85, 30, 14, 53, 209, 128, 48, 14, 146, 233, 91, 149, 14, 76, 214]);
+                await crypto.subtle.importKey('raw', testKey, {name:'ECDH', namedCurve:'P-256'}, false, ['deriveBits']);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+        checkEcdhSupport().then(supported => {
+            if (!supported) {
+                _nobleFallbackEnabled = true;
+                // Add script dynamically
+                const s = document.createElement('script');
+                s.src = 'https://unpkg.com/@noble/curves/dist/index.js';
+                document.head.appendChild(s);
+            }
+        });
         const KEY_DB_NAME = 'zipzapper_keys_v1';
         const KEY_STORE = 'keys';
 
@@ -13598,20 +13464,25 @@ function debouncedSyncChats() {
             return { pub: pubB64 };
         }
 
+        let _keypairPromise = null;
         async function getOrCreateKeypair() {
-            let jwk = await loadJWKFromDB('private');
-            if (!jwk) {
-                await generateAndStoreKeypair();
-                jwk = await loadJWKFromDB('private');
-            }
-            const priv = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey','deriveBits']);
+            if (_keypairPromise) return _keypairPromise;
+            _keypairPromise = (async () => {
+                let jwk = await loadJWKFromDB('private');
+                if (!jwk) {
+                    await generateAndStoreKeypair();
+                    jwk = await loadJWKFromDB('private');
+                }
+                const priv = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey','deriveBits']);
 
-            const pubJwk = Object.assign({}, jwk);
-            delete pubJwk.d;
-            const pub = await crypto.subtle.importKey('jwk', pubJwk, { name: 'ECDH', namedCurve: 'P-256' }, true, []);
-            const pubRaw = await crypto.subtle.exportKey('raw', pub);
-            const pubB64 = btoa(String.fromCharCode(...new Uint8Array(pubRaw)));
-            return { privateKey: priv, publicB64: pubB64 };
+                const pubJwk = Object.assign({}, jwk);
+                delete pubJwk.d;
+                const pub = await crypto.subtle.importKey('jwk', pubJwk, { name: 'ECDH', namedCurve: 'P-256' }, true, []);
+                const pubRaw = await crypto.subtle.exportKey('raw', pub);
+                const pubB64 = btoa(String.fromCharCode(...new Uint8Array(pubRaw)));
+                return { privateKey: priv, publicB64: pubB64 };
+            })();
+            return _keypairPromise;
         }
 
         async function registerPubkey(pubB64) {
@@ -13832,21 +13703,84 @@ function debouncedSyncChats() {
             const enc = new TextEncoder().encode(plaintext);
             const iv = crypto.getRandomValues(new Uint8Array(12));
             const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, aesKey, enc);
-            return { iv: arrayBufferToB64(iv.buffer), ct: arrayBufferToB64(ct) };
+
+            // Prepend IV to ciphertext
+            const combined = new Uint8Array(iv.length + ct.byteLength);
+            combined.set(iv, 0);
+            combined.set(new Uint8Array(ct), iv.length);
+
+            return { iv: arrayBufferToB64(iv.buffer), ct: arrayBufferToB64(combined.buffer) };
         }
+
+        let e2eKeyRotations = {};
+        const MAX_MSGS_BEFORE_ROTATION = 100;
+        const MAX_TIME_BEFORE_ROTATION_MS = 5 * 60 * 1000;
+        const OLD_KEY_TTL_MS = 30 * 1000;
 
         async function getRatchetB64(peer) {
             const key = 'ratchet_' + peer;
-            let v = await loadJWKFromDB(key);
-            if (!v) {
-                v = arrayBufferToB64(crypto.getRandomValues(new Uint8Array(32)));
-                await saveJWKToDB(key, v);
+            let entry = await loadJWKFromDB(key);
+
+            let needsRotation = false;
+            let now = Date.now();
+
+            if (entry && typeof entry === 'string' && entry.startsWith('{')) {
+                let obj = JSON.parse(entry);
+                if (obj.msgCount >= MAX_MSGS_BEFORE_ROTATION || (now - obj.timestamp) >= MAX_TIME_BEFORE_ROTATION_MS) {
+                    needsRotation = true;
+                }
+
+                if (needsRotation) {
+                    obj.oldRatchet = obj.ratchet;
+                    obj.oldRatchetTimestamp = now;
+                    obj.ratchet = arrayBufferToB64(crypto.getRandomValues(new Uint8Array(32)));
+                    obj.timestamp = now;
+                    obj.msgCount = 0;
+                    await saveJWKToDB(key, JSON.stringify(obj));
+                    return obj.ratchet;
+                } else {
+                    obj.msgCount = (obj.msgCount || 0) + 1;
+                    await saveJWKToDB(key, JSON.stringify(obj));
+                    return obj.ratchet;
+                }
+            } else if (entry) {
+                // Migrate old format
+                let obj = { ratchet: entry, msgCount: 1, timestamp: now };
+                await saveJWKToDB(key, JSON.stringify(obj));
+                return entry;
+            } else {
+                let v = arrayBufferToB64(crypto.getRandomValues(new Uint8Array(32)));
+                let obj = { ratchet: v, msgCount: 1, timestamp: now };
+                await saveJWKToDB(key, JSON.stringify(obj));
+                return v;
             }
-            return v;
+        }
+
+        async function getOldRatchetB64(peer) {
+            const key = 'ratchet_' + peer;
+            let entry = await loadJWKFromDB(key);
+            if (entry && typeof entry === 'string' && entry.startsWith('{')) {
+                let obj = JSON.parse(entry);
+                if (obj.oldRatchet && (Date.now() - obj.oldRatchetTimestamp) <= OLD_KEY_TTL_MS) {
+                    return obj.oldRatchet;
+                }
+            }
+            return null;
         }
 
         async function setRatchetB64(peer, b64) {
-            await saveJWKToDB('ratchet_' + peer, b64);
+            const key = 'ratchet_' + peer;
+            let entry = await loadJWKFromDB(key);
+            let obj = { ratchet: b64, msgCount: 0, timestamp: Date.now() };
+            if (entry && typeof entry === 'string' && entry.startsWith('{')) {
+                let parsed = JSON.parse(entry);
+                obj.oldRatchet = parsed.oldRatchet;
+                obj.oldRatchetTimestamp = parsed.oldRatchetTimestamp;
+                obj.msgCount = parsed.msgCount;
+                obj.timestamp = parsed.timestamp;
+            }
+            obj.ratchet = b64;
+            await saveJWKToDB(key, JSON.stringify(obj));
         }
 
         async function wrapSavedMessagesPlaintext(plaintext) {

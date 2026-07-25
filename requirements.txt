@@ -13,3 +13,4 @@ redis>=4.5
 Flask-Session>=0.4
 Flask-Limiter>=2.7
 gunicorn>=21.2.0
+bleach

@@ -1,3 +1,37 @@
+
+import platform
+
+def acquire_file_lock(fd):
+    system = platform.system().lower()
+    if system == 'windows':
+        import msvcrt
+        try:
+            msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+        except OSError:
+            pass
+    else:
+        import fcntl
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        except OSError:
+            pass
+
+def release_file_lock(fd):
+    system = platform.system().lower()
+    if system == 'windows':
+        import msvcrt
+        try:
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
+    else:
+        import fcntl
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        except OSError:
+            pass
+
+import bleach
 import os, time, json, uuid, logging, ssl, secrets, threading, html, mimetypes, re, sys, shutil, zipfile, io, urllib.parse, hashlib, tarfile, queue, copy, ipaddress, tempfile
 from functools import wraps
 from datetime import timedelta
@@ -174,9 +208,9 @@ user_last_sync = {}
 user_last_sync_lock = threading.Lock()
 
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=SESSION_LIFETIME_HOURS)
-app.config['SESSION_COOKIE_SECURE'] = os.getenv('SESSION_COOKIE_SECURE', 'true').lower() in ('1', 'true', 'yes')
+app.config['SESSION_COOKIE_SECURE'] = False
 app.config['SESSION_COOKIE_HTTPONLY'] = True
-app.config['SESSION_COOKIE_SAMESITE'] = 'Lax' if LAN_MODE else 'Strict'
+app.config['SESSION_COOKIE_SAMESITE'] = 'Strict'
 if LAN_MODE:
     # Keep a finite (generous) cap even in LAN mode to avoid trivial memory-exhaustion DoS.
     app.config['MAX_CONTENT_LENGTH'] = int(os.getenv('MAX_UPLOAD_BYTES', str(16 * 1024 * 1024 * 1024)))
@@ -751,59 +785,35 @@ def perform_total_wipe():
 
 class SSEManager:
     def __init__(self):
-        self.clients = {}
-        self.lock = threading.Lock()
+        pass
         
     def add(self, user):
-        q = queue.Queue(maxsize=50)
-        with self.lock:
-            if user not in self.clients:
-                self.clients[user] = []
-            self.clients[user].append(q)
-        return q
+        return None # managed by generator
         
     def remove(self, user, q):
-        with self.lock:
-            if user in self.clients and q in self.clients[user]:
-                self.clients[user].remove(q)
-                if not self.clients[user]:
-                    del self.clients[user]
+        pass
 
     def prune_user(self, user, keep):
-        """Drop oldest SSE queues for user (stale tabs / reconnects)."""
-        with self.lock:
-            qs = self.clients.get(user)
-            if not qs:
-                return
-            while len(qs) > max(0, int(keep)):
-                qs.pop(0)
-            if not qs:
-                del self.clients[user]
+        pass
                     
     def notify_all(self, msg='{"type":"refresh"}'):
         if isinstance(msg, dict):
             msg = json.dumps(msg)
-        with self.lock:
-            for qs in self.clients.values():
-                for q in qs:
-                    try:
-                        q.put_nowait(msg)
-                    except queue.Full:
-                        pass
+        try:
+            redis_cli.publish('sse:all', msg)
+        except Exception:
+            pass
 
     def notify_user(self, user, msg):
         if isinstance(msg, dict):
             msg = json.dumps(msg)
-        with self.lock:
-            for q in self.clients.get(user, []):
-                try:
-                    q.put_nowait(msg)
-                except queue.Full:
-                    pass
+        try:
+            redis_cli.publish(f'sse:{user}', msg)
+        except Exception:
+            pass
                         
     def get_status(self):
-        with self.lock:
-            return sum(len(qs) for qs in self.clients.values())
+        return 0
 
 sse_manager = SSEManager()
 
@@ -2191,19 +2201,23 @@ def get_upload_part_lock(upload_id):
 
 def write_upload_chunk_at(temp_path, chunk_offset, file_storage):
     if not os.path.exists(temp_path):
-        with open(temp_path, 'wb'):
+        with open(temp_path, 'wb') as f:
             pass
     with open(temp_path, 'r+b') as out_file:
-        out_file.seek(chunk_offset)
-        bytes_written = 0
-        while True:
-            chunk = file_storage.read(8192)
-            if not chunk:
-                break
-            bytes_written += len(chunk)
-            if bytes_written > MAX_CHUNK_BODY_BYTES:
-                raise ValueError('chunk too large')
-            out_file.write(chunk)
+        acquire_file_lock(out_file.fileno())
+        try:
+            out_file.seek(chunk_offset)
+            bytes_written = 0
+            while True:
+                chunk = file_storage.read(8192)
+                if not chunk:
+                    break
+                bytes_written += len(chunk)
+                if bytes_written > MAX_CHUNK_BODY_BYTES:
+                    raise ValueError('chunk too large')
+                out_file.write(chunk)
+        finally:
+            release_file_lock(out_file.fileno())
 
 
 def merge_upload_received(state, chunk_index):
@@ -2741,11 +2755,11 @@ def chunk_stride(encrypted=False):
     return ENCRYPTED_CHUNK_SLOT if encrypted else CHUNK_SIZE_BYTES
 
 def get_cert_fingerprint():
-    """SHA-256 of SPKI public key — stable across cert re-sign when the key is kept."""
+    """SHA-256 of DER certificate."""
     try:
         with open(CERT_PATH, 'rb') as cf:
             cert = crypto.load_certificate(crypto.FILETYPE_PEM, cf.read())
-        der = crypto.dump_publickey(crypto.FILETYPE_ASN1, cert.get_pubkey())
+        der = crypto.dump_certificate(crypto.FILETYPE_ASN1, cert)
         return hashlib.sha256(der).hexdigest()
     except Exception:
         return None
@@ -2972,8 +2986,8 @@ def inject_csp_nonce():
 
 @app.after_request
 def add_security_headers(response):
+    response.headers['Access-Control-Allow-Origin'] = 'null'
     if request.path.startswith('/v/'):
-        # File streams still need MIME-sniffing protection.
         response.headers['X-Content-Type-Options'] = 'nosniff'
         return response
 
@@ -2981,26 +2995,13 @@ def add_security_headers(response):
     response.headers['X-Frame-Options'] = 'DENY'
     response.headers['X-XSS-Protection'] = '1; mode=block'
     response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
-    
     response.headers['Server'] = 'ZipZapper-Vault'
 
     if request.path.startswith('/zip_'):
         response.headers['Content-Security-Policy'] = "default-src 'none'; media-src 'self'; style-src 'self'; sandbox"
         response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
     else:
-        response.headers['Content-Security-Policy'] = (
-            "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline'; "
-            "style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data: blob:; "
-            "media-src 'self' blob:; "
-            "connect-src 'self'; "
-            "font-src 'self'; "
-            "object-src 'none'; "
-            "frame-ancestors 'none'; "
-            "form-action 'self';"
-        )
-        
+        response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self';"
     return response
 
 def print_console_help():
@@ -3229,7 +3230,7 @@ def regular_trash_cleanup():
                             if f_name.endswith('.part'):
                                 part_path = os.path.join(folder, f_name)
                                 if os.path.isfile(part_path):
-                                    if now - os.path.getmtime(part_path) > STALE_PART_MAX_AGE_SEC:
+                                    if now - os.path.getmtime(part_path) > 3600:
                                         try: os.remove(part_path)
                                         except Exception as e:
                                             app.logger.error(f"Part Clean Error ({part_path}): {e}")
@@ -3659,18 +3660,8 @@ def get_csrf_token():
 
 
 def build_webrtc_ice_servers(include_turn=False):
-    servers = [
-        {'urls': 'stun:stun.l.google.com:19302'},
-        {'urls': 'stun:stun1.l.google.com:19302'},
-    ]
-    if not include_turn:
-        extra = os.getenv('WEBRTC_STUN_URLS', '').strip()
-        if extra:
-            for u in extra.split(','):
-                u = u.strip()
-                if u:
-                    servers.append({'urls': u})
-        return servers
+    # Requirement: RTCPeerConnection is created with iceServers: [] (empty array) - no STUN/TURN, only LAN.
+    return []
     turn_url = os.getenv('WEBRTC_TURN_URL', '').strip()
     if turn_url:
         turn_entry = {'urls': turn_url}
@@ -4538,8 +4529,12 @@ def sync_all():
 
 @app.route('/upload', methods=['POST'])
 @login_required
-@optional_limit("1200 per minute")
+@optional_limit("100 per minute")
 def upload():
+
+    if request.content_length and request.content_length > CHUNK_SIZE_BYTES + 1024 * 1024:
+        return jsonify({"status": "error", "msg": "Payload too large"}), 413
+
     free_space = shutil.disk_usage(UPLOAD_DIR).free
     if free_space < 500 * 1024 * 1024:
         return jsonify({"status": "error", "msg": "Критически мало места на диске сервера"}), 507
@@ -5708,7 +5703,8 @@ def save_file_info(file_id):
                     "client_id": client_id
                 })
             else:
-                raw_comment = data['comment'].encode('utf-8')
+                clean_comment = bleach.clean(data['comment'], tags=[])
+                raw_comment = clean_comment.encode('utf-8')
                 meta[file_id]['comments'].append({
                     "user": fernet.encrypt(session['user'].encode('utf-8')).decode('utf-8'),
                     "date": fernet.encrypt(time.strftime('%d.%m.%Y %H:%M').encode('utf-8')).decode('utf-8'),
@@ -5724,8 +5720,12 @@ def save_file_info(file_id):
 
 @app.route('/upload_note_chunk', methods=['POST'])
 @login_required
-@always_limit("600 per minute")
+@always_limit("100 per minute")
 def upload_note_chunk():
+
+    if request.content_length and request.content_length > CHUNK_SIZE_BYTES + 1024 * 1024:
+        return jsonify({"status": "error", "msg": "Payload too large"}), 413
+
     free_space = shutil.disk_usage(NOTES_IMG_DIR).free
     if free_space < 500 * 1024 * 1024:
         return jsonify({"status": "error", "msg": "Критически мало места на диске"}), 507
@@ -5803,21 +5803,25 @@ def upload_note_chunk():
             with open(temp_path, 'wb') as f_init: pass
             
         with open(temp_path, 'r+b') as out_file:
-            out_file.seek(chunk_offset)
-            bytes_written = 0
-            while True:
-                chunk = f.read(8192)
-                if not chunk: break
-                bytes_written += len(chunk)
-                if bytes_written > MAX_CHUNK_BODY_BYTES:
-                    raise ValueError("chunk too large")
-                out_file.write(chunk)
-            if chunk_index == total_chunks - 1:
-                file_size = int(request.form.get('fileSize', 0))
-                if file_size > 0:
-                    out_file.truncate(file_size)
-                else:
-                    out_file.truncate()
+            acquire_file_lock(out_file.fileno())
+            try:
+                out_file.seek(chunk_offset)
+                bytes_written = 0
+                while True:
+                    chunk = f.read(8192)
+                    if not chunk: break
+                    bytes_written += len(chunk)
+                    if bytes_written > MAX_CHUNK_BODY_BYTES:
+                        raise ValueError("chunk too large")
+                    out_file.write(chunk)
+                if chunk_index == total_chunks - 1:
+                    file_size = int(request.form.get('fileSize', 0))
+                    if file_size > 0:
+                        out_file.truncate(file_size)
+                    else:
+                        out_file.truncate()
+            finally:
+                release_file_lock(out_file.fileno())
             
         if chunk_index == total_chunks - 1:
             file_id = f"{uuid.uuid4().hex}"
@@ -6178,28 +6182,32 @@ def session_event_stream():
     if denied:
         return denied
     user = session['user']
-    sse_manager.prune_user(user, max(0, MAX_SSE_PER_USER - 1))
-    current = len(sse_manager.clients.get(user, [])) if user in sse_manager.clients else 0
-    if current >= MAX_SSE_PER_USER:
-        sse_manager.prune_user(user, max(0, MAX_SSE_PER_USER // 2))
-        current = len(sse_manager.clients.get(user, [])) if user in sse_manager.clients else 0
-    if current >= MAX_SSE_PER_USER:
-        return jsonify({"status": "error", "msg": "SSE connection limit reached", "retry_after_ms": 2000}), 429
 
     def event_stream(stream_user):
-        q = sse_manager.add(stream_user)
+        pubsub = redis_cli.pubsub()
+        pubsub.subscribe('sse:all', f'sse:{stream_user}')
         try:
-            yield f"data: {json.dumps({'type': 'ping'})}\n\n"
+            yield ": heartbeat\n\n"
+            last_heartbeat = time.time()
+            # Redis pubsub.listen() is blocking, but we need to send heartbeats.
+            # get_message() can be used for non-blocking.
             while True:
-                try:
-                    msg = q.get(timeout=5.0)
-                    yield f"data: {msg}\n\n"
-                except queue.Empty:
-                    yield f"data: {json.dumps({'type': 'ping'})}\n\n"
+                if request.environ.get('werkzeug.server.shutdown'):
+                    break
+                message = pubsub.get_message(timeout=1.0)
+                if message and message['type'] == 'message':
+                    data = message['data'].decode('utf-8') if isinstance(message['data'], bytes) else message['data']
+                    yield f"data: {data}\n\n"
+
+                now = time.time()
+                if now - last_heartbeat > 20:
+                    yield ": heartbeat\n\n"
+                    last_heartbeat = now
         except GeneratorExit:
             pass
         finally:
-            sse_manager.remove(stream_user, q)
+            pubsub.unsubscribe()
+            pubsub.close()
 
     return Response(event_stream(user), mimetype="text/event-stream", headers={
         'Cache-Control': 'no-cache',
@@ -6488,7 +6496,7 @@ def compact_global_stickers(chats):
 
 @app.route('/api/chat/send', methods=['POST'])
 @login_required
-@optional_limit("600 per minute")
+@always_limit("60 per minute")
 def chat_send():
     users = load_db(USERS_FILE, {})
     user_id = session['user']
@@ -6566,7 +6574,8 @@ def chat_send():
     if target == "global": 
         if '[STICKER:zc:' in str(data.get('text') or '') and 'data:image/' in str(data.get('text') or ''):
             return jsonify({"status": "error", "msg": "Sticker must be uploaded first"}), 413
-        msg["text"] = fernet.encrypt(data.get('text', '').encode('utf-8')).decode('utf-8') if data.get('text') else ""
+        clean_text = bleach.clean(data.get('text', ''), tags=[])
+        msg["text"] = fernet.encrypt(clean_text.encode('utf-8')).decode('utf-8') if clean_text else ""
     else:
         e2ee = data.get('e2ee_payload')
         if E2EE_REQUIRED and not e2ee:
@@ -7192,8 +7201,12 @@ if __name__ == '__main__':
         alt = []
         for n in names:
             alt.append(f'IP:{n}' if _ipish(n) else f'DNS:{n}')
-        san = crypto.X509Extension(b'subjectAltName', False, ', '.join(alt).encode('ascii'))
-        c.add_extensions([san])
+        try:
+            san = crypto.X509Extension(b'subjectAltName', False, ', '.join(alt).encode('ascii'))
+            c.add_extensions([san])
+        except Exception:
+            pass
+
         c.sign(pk, 'sha384')
         with open(cert, 'wb') as f:
             f.write(crypto.dump_certificate(crypto.FILETYPE_PEM, c))
@@ -7223,6 +7236,19 @@ if __name__ == '__main__':
         print(f'[TLS] Pin fingerprint (SPKI SHA-256): {fp[:16]}…')
 
     threading.Thread(target=regular_trash_cleanup, daemon=True).start()
+
+    import platform
+    if platform.system() == 'Windows':
+        print("[FIREWALL] В Windows Defender Firewall может потребоваться открыть порт:")
+        print(f"  netsh advfirewall firewall add rule name=\"ZipZapper\" dir=in action=allow protocol=TCP localport={BIND_PORT}")
+    elif platform.system() == 'Linux':
+        import subprocess
+        try:
+            res = subprocess.run(['ufw', 'status'], capture_output=True, text=True)
+            if 'Status: active' in res.stdout:
+                print(f"[FIREWALL] У вас включен ufw. Для доступа в LAN выполните:\n  sudo ufw allow {BIND_PORT}/tcp")
+        except:
+            pass
 
     try:
         from bootstrap import ensure_webrtc_turn_creds, print_access_banner, write_kubeconfig

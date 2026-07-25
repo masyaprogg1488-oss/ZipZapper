@@ -176,9 +176,7 @@ class ZZWebViewClient(
             val bundle: Bundle = SslCertificate.saveState(cert)
             val der: ByteArray? = bundle.getByteArray("x509-certificate")
             if (der != null) {
-                val x509 = CertificateFactory.getInstance("X.509")
-                    .generateCertificate(der.inputStream()) as X509Certificate
-                sha256Hex(x509.encoded)
+                sha256Hex(der)
             } else {
                 sha256Hex(cert.toString().toByteArray())
             }
