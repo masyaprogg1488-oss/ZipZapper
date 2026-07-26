@@ -1,0 +1,1 @@
+2026-07-26 09:53:38,094 - ERROR - REDIS_URL is not configured. This application requires a Redis instance for server-side sessions.

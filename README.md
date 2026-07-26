@@ -16,7 +16,7 @@ ZipZapper turns your PC, server, or Android phone into a private enterprise-grad
 ![License](https://img.shields.io/badge/License-MIT-blue)
 
 ## Core Features
-*   **Enterprise-Grade Security:** Trust-On-First-Use (TOFU) TLS certificate pinning calculated from strict DER hashing.
+*   **Enterprise-Grade Security:** Trust-On-First-Use (TOFU) TLS certificate pinning calculated from strict DER hashing. Session cookies are strictly tied to the client's IP address.
 *   **True End-to-End Encryption:** Messages, file chunks, and WebRTC (SDP/ICE) signaling are encrypted locally. It uses AES-256-GCM (with prepended randomized IVs), ECDH P-256, and dynamic key rotation (ratcheting) every 100 messages or 5 minutes.
 *   **Chunked Uploads:** High-speed parallel chunk uploads featuring OS-level file locking (`fcntl`/`msvcrt`), out-of-order chunk writing, and `Content-Length` validation to prevent memory bombs.
 *   **Real-time SSE via Redis:** Optimized real-time Server-Sent Events utilizing Redis Pub/Sub, robust 20-second heartbeats, and client-side reconnect logic.
@@ -41,7 +41,7 @@ ZipZapper превращает ПК, сервер или Android-телефон 
 ![License](https://img.shields.io/badge/License-MIT-blue)
 
 ## Основные возможности (Enterprise фичи)
-*   **Продвинутая Безопасность:** Trust-On-First-Use (TOFU) TLS-пиннинг, где отпечатки вычисляются из строгих бинарных DER сертификатов (x509-certificate). Включены Rate-лимиты и Secure Cookies (Strict samesite).
+*   **Продвинутая Безопасность:** Trust-On-First-Use (TOFU) TLS-пиннинг, где отпечатки вычисляются из строгих бинарных DER сертификатов (x509-certificate). Включены Rate-лимиты и Secure Cookies (Strict samesite), которые также жестко привязаны к IP-адресу пользователя (защита от Spoofing'а).
 *   **Честное E2E Шифрование:** Сообщения, чанки файлов и WebRTC сигналы (SDP/ICE) шифруются локально. Используется AES-256-GCM (со случайно генерируемыми локальными IV для каждого сообщения/чанка), ключи ECDH P-256 (format: `raw`), а также ротация ключей (Ratchet) каждые 100 сообщений или 5 минут.
 *   **Чанковая Загрузка (Chunked Uploads):** Параллельная загрузка с использованием файловых блокировок ОС (`fcntl`/`msvcrt`). Сервер правильно записывает несинхронные (out-of-order) чанки через `f.seek()` и строго валидирует размеры (`Content-Length`), чтобы не допустить memory-бомб.
 *   **Real-time SSE через Redis:** Полноценный стриминг на базе Redis Pub/Sub (вместо in-memory очередей), с 20-секундными heartbeats и таймаут-реконнектами на стороне клиента.
@@ -49,6 +49,7 @@ ZipZapper превращает ПК, сервер или Android-телефон 
 *   **Кросс-платформенность и UI/UX:** Максимально плавный UI (подобно Telegram) с батч-рендерингом элементов чата через `DocumentFragment`, чтобы избежать "прыгающего" скролла. Добавлен `Lite-mode` для слабых устройств, санитизация данных (`bleach` / `DOMPurify`), а также поддержка iOS Safari (резервный фоллбэк на `@noble/curves`).
 
 </details>
+
 
 
 ## Содержание

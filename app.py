@@ -819,14 +819,15 @@ sse_manager = SSEManager()
 
 def get_client_fingerprint():
     ua = str(request.user_agent)
+    ip = get_real_ip() or ""
     # Strip version-like number groups so routine browser updates (e.g. Chrome 120 -> 121)
     # don't invalidate the session, while still binding to the browser/OS family.
     ua_stable = re.sub(r'[\d.]+', '', ua)
     # Android WebView: Accept-Language may vary; use stable UA-only fingerprint
     if 'ZipZapper-Android' in ua:
-        return hashlib.sha256((ua_stable + app.secret_key).encode('utf-8')).hexdigest()
+        return hashlib.sha256((ua_stable + ip + app.secret_key).encode('utf-8')).hexdigest()
     lang = (request.headers.get('Accept-Language', '') or '').split(',')[0].split(';')[0].strip()
-    return hashlib.sha256((ua_stable + lang + app.secret_key).encode('utf-8')).hexdigest()
+    return hashlib.sha256((ua_stable + lang + ip + app.secret_key).encode('utf-8')).hexdigest()
 
 
 def validate_session_account():
