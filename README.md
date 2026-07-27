@@ -23,36 +23,159 @@ ZipZapper turns your PC, server, or Android phone into a private enterprise-grad
 *   **LAN-only WebRTC:** P2P Audio/Video calls explicitly locked down to LAN (`iceServers: []`) enforcing `DTLS-SRTP` (`rtcpMuxPolicy: 'require'`).
 *   **Cross-platform & UI/UX:** Smooth Telegram-like UI utilizing `DocumentFragment` batch rendering to eliminate scroll jitter. Features a `Lite-mode` for low-end hardware, automated `bleach`/`DOMPurify` input sanitization, and fallback cryptography (`@noble/curves`) for older iOS Safari browsers.
 
-## Table of Contents
-- [Why ZipZapper](#why-zipzapper)
-- [Quick Start](#quick-start)
-- [Requirements](#requirements)
-- [First Run: Certificate, Invite, Login](#first-run-certificate-invite-login)
-- [Web Interface](#web-interface)
-- [Security Center](#security-center)
-- [Server Configuration (.env)](#server-configuration-env)
-- [Network and Phone Access](#network-and-phone-access)
-- [Admin Console](#admin-console)
-- [Clients: Browser, Android, Desktop](#clients-browser-android-desktop)
-- [Voice Calls (WebRTC)](#voice-calls-webrtc)
-- [Security Model](#security-model)
-- [Backup and Reset](#backup-and-reset)
-- [Manual Run and Development](#manual-run-and-development)
-- [Project Structure](#project-structure)
-- [Useful APIs](#useful-apis)
-- [Troubleshooting](#troubleshooting)
-- [Additional Documentation](#additional-documentation)
+
+## Quick Start
+
+### 1. Download and Run (Automated)
+
+**Windows:**
+1. Download `zipzapper-windows-x64.zip` from Releases.
+2. Unpack the folder and run `auto.bat`.
+3. Open `https://localhost:47821` in your browser.
+
+**Linux / macOS:**
+```bash
+git clone https://github.com/your/zipzapper.git
+cd zipzapper
+./auto.sh
+```
+
+### 2. Manual Run
+See [Manual Run and Development](#manual-run-and-development).
 
 ---
 
-## Why ZipZapper
+## Requirements
 
-| Feature | Description |
-| --- | --- |
-| **Cloud** | Upload large files in chunks, previews, archives, comments, token sharing |
-| **Notes** | Nested notebooks, attachments, collaborative editing via banners |
-| **Messenger** | Global chat + private DM with E2E, reactions, replies, pins, stickers, calls |
-| **Security** | TLS 1.3, 2FA, sessions, trusted devices, login confirmation |
+*   **Python 3.10+** (developed on 3.12).
+*   **Redis** (required for sessions and SSE): `sudo apt install redis` or `docker run -d -p 6379:6379 redis`.
+*   Modern browser (Chrome 120+, Safari 16.4+, Firefox 120+) with Web Crypto API support.
+*   **Optional:** `ffmpeg` or `opencv-python` for video previews.
+
+---
+
+## First Run: Certificate, Invite, Login
+
+1.  **TLS Certificate:** On the first run, `app.py` generates a self-signed `cert.pem` and `key.pem`. Your browser will warn you. Click "Advanced" -> "Proceed".
+    *   *The Android and Desktop apps use TOFU (Trust-On-First-Use) to pin this certificate automatically.*
+2.  **Generate Invite:** In the server console (where Python is running), type `gen` and press Enter.
+    *   Output: `[SUCCESS]: Generated invite: INV-A1B2C3D4...`
+3.  **Registration:** Enter the invite code on the website and create a strong password. This password will be used for both account access and generating your E2E keys.
+
+---
+
+## Web Interface
+
+*   **File Cloud:** Upload multiple files at once. Files are chunked and streamed directly to disk.
+*   **Notes:** Create text notes or attach files. Uses a markdown-like syntax.
+*   **Global Chat:** Public room for all connected users.
+*   **Direct Messages (DM):** Click on a user in the chat list. All DM messages, files, and voice calls are **End-to-End Encrypted**.
+*   **Gallery:** Click on images/videos in chat to view them in a lightbox. Supports downloading decrypted payloads directly.
+
+---
+
+## Security Center
+
+Accessible via the shield icon in the header:
+*   **Active Sessions:** View and revoke active web and mobile sessions.
+*   **Trusted Devices:** Manage devices that skip 2FA.
+*   **Login Confirmations:** Approve or deny login attempts from new devices in real-time.
+*   **Password Change:** Re-encrypts your local keystore securely.
+
+---
+
+## Server Configuration (.env)
+
+The server automatically creates a `.env` file and secures the database keys.
+
+```env
+BIND_ADDR=0.0.0.0
+BIND_PORT=47821
+REDIS_URL=redis://localhost:6379
+
+# Network Mode
+LAN_MODE=1              # 1 = Relaxed limits (LAN), 0 = Strict limits (WAN)
+TRUSTED_PROXY=0         # 1 = Trust X-Forwarded-For if behind Nginx
+
+# Storage Limits
+CHUNK_SIZE_MB=32        # Default chunk size for uploads
+```
+
+---
+
+## Network and Phone Access
+
+To access the hub from your phone on the same Wi-Fi:
+1.  Check the server console on startup, it will print your local IP (e.g., `https://192.168.1.55:47821`).
+2.  If the connection times out on Windows, make sure the port is open in the Firewall:
+    `netsh advfirewall firewall add rule name="ZipZapper" dir=in action=allow protocol=TCP localport=47821`
+3.  For remote access, use a mesh VPN like **Tailscale**, **ZeroTier**, or **Radmin VPN**.
+
+---
+
+## Admin Console
+
+Type commands directly into the terminal running `python3 app.py`:
+
+*   `help` — Show commands
+*   `gen` — Generate invite code
+*   `ban <user> <reason>` — Ban user and kick them out of all sessions
+*   `unban <user>` — Remove ban
+*   `mute <user> <time> <reason>` — Mute in global chat (e.g. 10m, 1h)
+*   `admin <user>` — Grant admin rights (can delete any global message)
+*   `deluser <user>` — Permanently wipe account, files, and chat history
+*   `wipe` — Factory reset (deletes all data, DBs, and TLS certs)
+
+---
+
+## Clients: Browser, Android, Desktop
+
+### Android App (`/android-app`)
+*   Native Kotlin WebView wrapper.
+*   **TOFU TLS Pinning:** Securely pins the self-signed certificate upon first connection.
+*   Supports background downloads, camera/microphone permissions for WebRTC, and hardware-accelerated media.
+
+### Desktop App (`/desktop-webview-app`)
+*   Electron-based wrapper.
+*   Presents a clean, app-like window with system tray integration.
+
+---
+
+## Voice Calls (WebRTC)
+
+ZipZapper supports secure P2P voice calling:
+*   **LAN-Only:** STUN/TURN servers are completely disabled by default (`iceServers: []`) to prevent IP leaking to the outside internet.
+*   **Encryption:** The WebRTC signaling process (SDP Offers, Answers, ICE Candidates) is E2E encrypted using the same DM AES keys. The audio stream itself is encrypted using mandatory DTLS-SRTP.
+
+---
+
+## Security Model
+
+1.  **End-to-End Encryption (E2E):** DMs use AES-256-GCM. Keys are exchanged via ECDH (P-256) and verified using SPKI fingerprints. Keys are rotated (Ratcheting) every 100 messages or 5 minutes.
+2.  **Shared Vault:** Global files and notes are encrypted with a symmetric `vault_aes.key` stored securely on the server.
+3.  **Authentication:** Passwords are hashed using `argon2`. PBKDF2 (600,000 iterations) is used for deriving the local master key.
+4.  **Anti-Spoofing:** Session cookies are tied directly to the client's IP address (`get_real_ip()`). Rate limiting (`flask-limiter`) is applied globally.
+5.  **Sanitization:** User inputs are scrubbed with `bleach` on the backend and `DOMPurify` on the frontend.
+
+---
+
+## Backup and Reset
+
+All databases and metadata are stored in `server_data/` as encrypted `.dat` files. Uploads are in `uploads/` and `notes_data/`.
+To backup your hub, simply archive the entire ZipZapper directory.
+To factory reset, type `wipe` in the admin console.
+
+---
+
+## Manual Run and Development
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+export REDIS_URL=redis://localhost:6379
+python3 app.py
+```
 
 </details>
 
@@ -68,7 +191,6 @@ ZipZapper превращает ПК, сервер или Android-телефон 
 *   **Real-time SSE через Redis:** Полноценный стриминг на базе Redis Pub/Sub (вместо in-memory очередей), с 20-секундными heartbeats и таймаут-реконнектами на стороне клиента.
 *   **WebRTC только для LAN:** P2P Аудио/Видео звонки настроены на строгую приватность без сторонних STUN/TURN серверов (`iceServers: []`) и требуют шифрования (`rtcpMuxPolicy: 'require'`).
 *   **Кросс-платформенность и UI/UX:** Максимально плавный UI (подобно Telegram) с батч-рендерингом элементов чата через `DocumentFragment`, чтобы избежать "прыгающего" скролла. Добавлен `Lite-mode` для слабых устройств, санитизация данных (`bleach` / `DOMPurify`), а также поддержка iOS Safari (резервный фоллбэк на `@noble/curves`).
-
 
 ## Содержание
 
@@ -551,5 +673,7 @@ MIT — используйте свободно на свой страх и ри
 ---
 
 **Сделано для тех, кто хочет, чтобы облако жило дома.**
+
+</details>
 
 </details>
