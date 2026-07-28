@@ -151,6 +151,18 @@ def auto_secure_env_keys():
         except Exception:
             pass
 
+
+    if not os.environ.get('REDIS_URL'):
+        val = f"redis://127.0.0.1:6379/{secrets.randbelow(16)}"
+        os.environ['REDIS_URL'] = val
+        with open(env_file, 'a', encoding='utf-8') as ef:
+            ef.write(f"REDIS_URL={val}\n")
+        try:
+            os.chmod(env_file, 0o600)
+        except Exception:
+            pass
+
+
 auto_secure_env_keys()
 
 app.secret_key = os.environ.get('ZIPZAPPER_FLASK_SECRET_KEY')
@@ -217,10 +229,7 @@ if LAN_MODE:
 else:
     app.config['MAX_CONTENT_LENGTH'] = int(os.getenv('MAX_UPLOAD_BYTES', str(2048 * 1024 * 1024)))
 
-if not REDIS_URL:
-    app.logger.error("REDIS_URL is not configured. This application requires a Redis instance for server-side sessions.")
-    print("ERROR: REDIS_URL not set. Please set REDIS_URL and restart the server.")
-    sys.exit(1)
+
 
 try:
     redis_cli = Redis.from_url(REDIS_URL)
