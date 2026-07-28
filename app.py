@@ -242,7 +242,7 @@ except Exception as e:
     sys.exit(1)
 
 limiter_storage = REDIS_URL if REDIS_URL else 'memory://'
-limiter = Limiter(get_remote_address, app=app, storage_uri=limiter_storage)
+limiter = Limiter(get_real_ip, app=app, storage_uri=limiter_storage)
 
 TRUSTED_PROXY = os.getenv('TRUSTED_PROXY', '0').lower() in ('1', 'true', 'yes')
 
@@ -1483,8 +1483,8 @@ def user_owns_upload(meta_entry, username, users_db=None):
         return False
     owner = meta_entry.get('owner')
     if owner in (None, 'shared'):
-        if E2EE_REQUIRED:
-            return False
+        if SHARED_VAULT: return True
+        if E2EE_REQUIRED: return False
         return bool(meta_entry.get('legacy', True))
     if users_db is None:
         users_db = load_db(USERS_FILE, {})
@@ -1520,6 +1520,8 @@ def user_can_modify_upload(meta_entry, username, users_db=None):
         users_db = load_db(USERS_FILE, {})
     if user_is_admin(username, users_db):
         return True
+    if SHARED_VAULT:
+        return True
     return user_owns_upload(meta_entry, username)
 
 
@@ -1528,6 +1530,7 @@ def user_owns_note(note, username, users_db=None):
         return False
     owner = note.get('owner')
     if owner in (None, 'shared'):
+        if SHARED_VAULT: return True
         return not E2EE_REQUIRED
     if users_db is None:
         users_db = load_db(USERS_FILE, {})
@@ -1558,6 +1561,8 @@ def user_can_modify_note(note, username, users_db=None):
         users_db = load_db(USERS_FILE, {})
     if user_is_admin(username, users_db):
         return True
+    if SHARED_VAULT:
+        return True
     return user_owns_note(note, username)
 
 
@@ -1566,6 +1571,7 @@ def user_owns_notebook(nb, username, users_db=None):
         return False
     owner = nb.get('owner')
     if owner in (None, 'shared'):
+        if SHARED_VAULT: return True
         return not E2EE_REQUIRED
     if users_db is None:
         users_db = load_db(USERS_FILE, {})
@@ -2162,15 +2168,7 @@ def lan_rate_exempt():
     return LAN_MODE and is_private_ip(get_real_ip())
 
 def optional_limit(limit_string):
-    def decorator(f):
-        limited = limiter.limit(limit_string)(f)
-        @wraps(f)
-        def wrapped(*args, **kwargs):
-            if lan_rate_exempt():
-                return f(*args, **kwargs)
-            return limited(*args, **kwargs)
-        return wrapped
-    return decorator
+    return limiter.limit(limit_string, exempt_when=lan_rate_exempt)
 
 def always_limit(limit_string):
     """Rate limit applied even in LAN_MODE (abuse / overload protection)."""

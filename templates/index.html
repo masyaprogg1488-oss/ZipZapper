@@ -7,10 +7,14 @@
 <link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0%200%2024%2024' fill='none' stroke='%233b82f6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M18%2010h-1.26A8%208%200%201%200%209%2020h9a5%205%200%200%200%200-10z'/></svg>">
     <title>ZipZapper</title>
     <script>
-     if (window.location.protocol === 'file:') {
+        if (window.location.protocol === 'file:') {
             alert((localStorage.getItem('lang') || 'en') === 'ru'
                 ? 'ВНИМАНИЕ: Вы открыли HTML-файл напрямую (file://).\n\nПриложение требует запуска Python-сервера (app.py) для работы API, базы данных и хранилища файлов.'
                 : 'WARNING: You opened the HTML file directly (file://).\n\nRun the Python server (app.py) for API, database, and file storage.');
+        }
+        let isLite = window.location.search.includes('lite=1') || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+        if (isLite) {
+            document.documentElement.classList.add('lite-mode');
         }
         if (!localStorage.getItem('lang')) localStorage.setItem('lang', 'en');
         if (localStorage.getItem('theme') === 'light') document.documentElement.classList.add('light-mode');
@@ -28,6 +32,8 @@
             --border: rgba(0, 0, 0, 0.1); --text: #0f172a; --dim: #475569; --del: #dc2626;
             --panel-solid: #ffffff; --panel-overlay: #ffffff; --header-solid: #ffffff;
         }
+        html.lite-mode * { transition: none !important; animation: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+        html.lite-mode #call-btn { display: none !important; }
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
         
 
@@ -3573,8 +3579,10 @@ html.zz-android-app .zz-android-only.side-nav-btn { display: flex !important; }
         }
         function syncPollIntervalMs() {
             const ms = serverConfig.sync_min_interval_ms;
-            if (serverConfig.sync_throttle_disabled || ms === 0) return IS_MOBILE_UI() ? 1500 : 1000;
-            return Math.max(ms, IS_MOBILE_UI() ? 3000 : 2000);
+            let base = IS_MOBILE_UI() ? 3000 : 2000;
+            if (isLite) base = 5000;
+            if (serverConfig.sync_throttle_disabled || ms === 0) return isLite ? 5000 : (IS_MOBILE_UI() ? 1500 : 1000);
+            return Math.max(ms, base);
         }
         function syncClientThrottleMs() {
             const ms = serverConfig.sync_min_interval_ms;
