@@ -183,7 +183,7 @@ STREAM_BUFFER_SIZE = int(os.getenv('STREAM_BUFFER_SIZE', str(1024 * 1024)))
 PARALLEL_UPLOADS = int(os.getenv('PARALLEL_UPLOADS', '8' if LAN_MODE else '6'))
 MOBILE_CHUNK_SIZE_MB = int(os.getenv('MOBILE_CHUNK_SIZE_MB', '8' if LAN_MODE else '5'))
 MOBILE_PARALLEL_UPLOADS = int(os.getenv('MOBILE_PARALLEL_UPLOADS', '2'))
-E2EE_REQUIRED = os.getenv('E2EE_REQUIRED', '1').lower() in ('1', 'true', 'yes')
+E2EE_REQUIRED = os.getenv('E2EE_REQUIRED', '0').lower() in ('1', 'true', 'yes')
 SHARED_VAULT = os.getenv('SHARED_VAULT', '1').lower() in ('1', 'true', 'yes')
 VAULT_KEY_FILE = os.path.join(DATA_DIR, 'vault_aes.key')
 FILE_TOKEN_MAX_AGE = int(os.getenv('FILE_TOKEN_MAX_AGE', str(31536000)))
@@ -6197,7 +6197,7 @@ def session_event_stream():
         pubsub = redis_cli.pubsub()
         pubsub.subscribe('sse:all', f'sse:{stream_user}')
         try:
-            yield ": heartbeat\n\n"
+            yield "data: {\"type\": \"ping\"}\n\n"
             last_heartbeat = time.time()
             # Redis pubsub.listen() is blocking, but we need to send heartbeats.
             # get_message() can be used for non-blocking.
@@ -6211,7 +6211,7 @@ def session_event_stream():
 
                 now = time.time()
                 if now - last_heartbeat > 20:
-                    yield ": heartbeat\n\n"
+                    yield "data: {\"type\": \"ping\"}\n\n"
                     last_heartbeat = now
         except GeneratorExit:
             pass
