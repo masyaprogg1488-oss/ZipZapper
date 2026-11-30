@@ -1,51 +1,114 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%233b82f6%22 stroke-width=%222%22><path d=%22M13 2 3 14 12 14 11 22 21 10 12 10 13 2z%22/></svg>">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%233b82f6%22 stroke-width=%222%22><path d=%22M13 2 3 14 12 14 11 22 21 10 12 10 13 2z%22/></svg>">
     <title>Sign in — ZipZapper</title>
     <script>
         (function() {
             if (window.location.protocol === 'file:') {
                 alert('WARNING / ВНИМАНИЕ:\n\nYou opened this file directly (file://).\nThe app requires the Python server (app.py) to run.\n\nВы открыли HTML-файл напрямую. Запустите сервер (app.py).');
             }
-            if (!localStorage.getItem('lang')) localStorage.setItem('lang', 'en');
-            if (localStorage.getItem('theme') === 'light') {
+            const savedLang = localStorage.getItem('lang') || 'en';
+            if (!localStorage.getItem('lang')) localStorage.setItem('lang', savedLang);
+            document.documentElement.lang = savedLang === 'ru' ? 'ru' : 'en';
+            const savedTheme = localStorage.getItem('theme') || 'dark';
+            if (savedTheme === 'light') {
                 document.documentElement.classList.add('light-mode');
+            } else if (savedTheme === 'amoled') {
+                document.documentElement.classList.add('amoled-mode');
+            }
+            if (localStorage.getItem('lite_mode') === '1') {
+                document.documentElement.classList.add('lite-mode');
             }
         })();
     </script>
     <style>
-        :root { 
-            --bg: #05070a; --panel: rgba(11, 17, 32, 0.75); --accent: #3b82f6; 
-            --border: rgba(255, 255, 255, 0.08); --text: #e2e8f0; --dim: #64748b;
+        :root {
+            color-scheme: dark;
+            --bg: #05070a;
+            --panel: rgba(11, 17, 32, 0.75);
+            --panel-solid: #0c1118;
+            --accent: #3b82f6;
+            --accent-glow: rgba(59, 130, 246, 0.35);
+            --success: #10b981;
+            --border: rgba(255, 255, 255, 0.08);
+            --text: #e2e8f0;
+            --dim: #64748b;
             --error: #ef4444;
+            --zz-touch-min: 44px;
+            --zz-safe-b: env(safe-area-inset-bottom, 0px);
+            --zz-safe-t: env(safe-area-inset-top, 0px);
+            --zz-safe-l: env(safe-area-inset-left, 0px);
+            --zz-safe-r: env(safe-area-inset-right, 0px);
         }
         :root.light-mode {
-            --bg: #f1f5f9; --panel: rgba(255, 255, 255, 0.85); --accent: #2563eb; 
-            --border: rgba(0, 0, 0, 0.1); --text: #0f172a; --dim: #475569;
+            color-scheme: light;
+            --bg: #f3f6fb;
+            --panel: rgba(255, 255, 255, 0.92);
+            --panel-solid: #ffffff;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.28);
+            --success: #059669;
+            --border: rgba(15, 23, 42, 0.1);
+            --text: #0f172a;
+            --dim: #475569;
             --error: #dc2626;
         }
+        :root.amoled-mode {
+            --bg: #000000;
+            --panel: rgba(8, 8, 10, 0.94);
+            --panel-solid: #050507;
+            --border: rgba(255, 255, 255, 0.11);
+            --text: #f1f5f9;
+            --dim: #71717a;
+        }
+        :root.amoled-mode .ambient-glow { display: none !important; }
+        :root.amoled-mode .login-card { background: #050507; box-shadow: 0 24px 60px rgba(0,0,0,0.9); }
         * { box-sizing: border-box; outline: none; -webkit-tap-highlight-color: transparent; }
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.28); border-radius: 999px;
+            border: 2px solid transparent; background-clip: padding-box;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(59, 130, 246, 0.65); border: 2px solid transparent; background-clip: padding-box;
+        }
+        ::-webkit-scrollbar-thumb:active {
+            background: var(--accent); border: 2px solid transparent; background-clip: padding-box;
+        }
+        ::-webkit-scrollbar-corner { background: transparent; }
+        :root.light-mode ::-webkit-scrollbar-thumb {
+            background: rgba(15, 23, 42, 0.22); border: 2px solid transparent; background-clip: padding-box;
+        }
+        :root.light-mode ::-webkit-scrollbar-thumb:hover {
+            background: rgba(37, 99, 235, 0.62); border: 2px solid transparent; background-clip: padding-box;
+        }
+        @supports not selector(::-webkit-scrollbar) {
+            * { scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.34) transparent; }
+            :root.light-mode * { scrollbar-color: rgba(15, 23, 42, 0.28) transparent; }
+        }
 
-
-        ::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
-        * { -ms-overflow-style: none !important; }
-
-        body { 
+        body {
             background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif;
             display: flex; align-items: center; justify-content: center; min-height: 100vh; min-height: 100dvh; margin: 0;
-            padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+            padding: max(20px, var(--zz-safe-t)) max(20px, var(--zz-safe-r)) max(20px, var(--zz-safe-b)) max(20px, var(--zz-safe-l));
             overflow-x: hidden; overflow-y: auto; position: relative; transition: background 0.3s ease, color 0.3s ease;
         }
-        
+
         .ambient-glow {
-            position: absolute; width: 50vw; height: 50vw; min-width: 400px; min-height: 400px;
+            position: fixed; width: 50vw; height: 50vw; min-width: 400px; min-height: 400px;
             background: radial-gradient(circle, rgba(59, 130, 246, 0.15) 0%, rgba(5, 7, 10, 0) 60%);
             top: 50%; left: 50%; transform: translate(-50%, -50%);
             z-index: -1; pointer-events: none;
             animation: pulseGlow 8s ease-in-out infinite alternate;
+        }
+        :root.light-mode .ambient-glow {
+            background: radial-gradient(circle, rgba(37, 99, 235, 0.1) 0%, rgba(241, 245, 249, 0) 60%);
         }
         @keyframes pulseGlow {
             0% { transform: translate(-50%, -50%) scale(0.8); opacity: 0.6; }
@@ -55,27 +118,35 @@
         .login-container {
             width: 100%; max-width: 420px; z-index: 10;
             display: flex; flex-direction: column; align-items: center;
-            animation: floatUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-            opacity: 0; transform: translateY(20px);
+            animation: floatUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+            opacity: 0; transform: translateY(16px);
         }
         @keyframes floatUp {
             to { opacity: 1; transform: translateY(0); }
         }
 
-        .logo-area { display: flex; align-items: center; gap: 12px; margin-bottom: 35px; -webkit-user-select: none; user-select: none; }
-        .logo-icon { width: 3.2rem; height: 3.2rem; filter: drop-shadow(0 4px 12px rgba(59, 130, 246, 0.3)); color: var(--accent); }
-        .logo-text { font-weight: 900; font-size: 2.2rem; letter-spacing: -0.5px; background: linear-gradient(135deg, var(--text) 0%, var(--dim) 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
-        
+        .logo-area { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; -webkit-user-select: none; user-select: none; }
+        .logo-icon { width: 3rem; height: 3rem; filter: drop-shadow(0 4px 12px rgba(59, 130, 246, 0.3)); color: var(--accent); }
+        .logo-text { font-weight: 900; font-size: 2.1rem; letter-spacing: -0.5px; background: linear-gradient(135deg, var(--text) 0%, var(--dim) 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
+
         .login-card {
-            background: var(--panel); padding: 45px 35px; border-radius: 28px;
+            background: var(--panel); padding: 40px 32px; border-radius: 28px;
             border: 1px solid var(--border); width: 100%;
             box-shadow: 0 30px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05);
             text-align: center; -webkit-backdrop-filter: blur(25px); backdrop-filter: blur(25px);
-            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
         }
-        :root.light-mode .login-card { box-shadow: 0 20px 40px rgba(0,0,0,0.1), inset 0 1px 0 rgba(255,255,255,1); }
-        
-        .shake { animation: errorShake 0.5s cubic-bezier(.36,.07,.19,.97) both; border-color: rgba(239, 68, 68, 0.4); }
+        :root.light-mode .login-card { box-shadow: 0 20px 50px rgba(15,23,42,0.09), inset 0 1px 0 rgba(255,255,255,1); border-color: rgba(15,23,42,0.08); }
+        :root.light-mode input { background: rgba(15,23,42,0.035); border-color: rgba(15,23,42,0.12); box-shadow: inset 0 1px 2px rgba(15,23,42,0.04); }
+        :root.light-mode input:focus { background: #ffffff; border-color: rgba(37,99,235,0.58); box-shadow: 0 0 0 4px rgba(37,99,235,0.1); }
+        :root.light-mode .theme-toggle-panel { background: rgba(15,23,42,0.04); border-color: rgba(15,23,42,0.1); }
+        :root.light-mode .theme-toggle-panel:hover { background: rgba(15,23,42,0.08); }
+        :root.light-mode .modal-overlay { background: rgba(15,23,42,0.35); }
+        :root.light-mode .modal-card, :root.light-mode .lang-dropdown, :root.light-mode .zz-toast { background: #ffffff; border-color: rgba(15,23,42,0.12); box-shadow: 0 16px 40px rgba(15,23,42,0.14); }
+        :root.light-mode .zz-toast.error { background: #fef2f2; border-color: rgba(220,38,38,0.32); color: #b91c1c; }
+        .lang-flag { width: 18px; height: 13px; border-radius: 3px; flex-shrink: 0; display: inline-block; box-shadow: 0 0 0 1px rgba(128,128,128,0.24); }
+
+        .shake { animation: errorShake 0.5s cubic-bezier(.36,.07,.19,.97) backwards; border-color: rgba(239, 68, 68, 0.4); }
         @keyframes errorShake {
             10%, 90% { transform: translate3d(-2px, 0, 0); }
             20%, 80% { transform: translate3d(4px, 0, 0); }
@@ -83,74 +154,77 @@
             40%, 60% { transform: translate3d(6px, 0, 0); }
         }
 
-        h2 { font-weight: 600; margin-top: 0; margin-bottom: 25px; letter-spacing: -0.3px; font-size: 1.5rem; color: var(--text); transition: opacity 0.3s ease; }
-        
+        h2 { font-weight: 700; margin: 0 0 8px; letter-spacing: -0.3px; font-size: 1.45rem; color: var(--text); transition: opacity 0.25s ease; }
+        .hub-sub { margin: 0 0 22px; font-size: 0.84rem; color: var(--dim); line-height: 1.4; }
+        .hub-sub:empty { display: none; }
+
         .input-group { margin-bottom: 16px; position: relative; }
         .mb-0 { margin-bottom: 0 !important; }
-        
+
         input {
-            width: 100%; padding: 18px 20px; background: rgba(128,128,128,0.05);
+            width: 100%; padding: 17px 20px; background: rgba(128,128,128,0.06);
             border: 1px solid var(--border); color: var(--text); border-radius: 16px;
-            font-size: 0.95rem; font-family: inherit; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+            font-size: 16px; font-family: inherit; transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.05); touch-action: manipulation;
         }
-        input::placeholder { color: var(--dim); transition: color 0.3s; }
-        input:focus { 
-            border-color: rgba(59, 130, 246, 0.6); background: rgba(59, 130, 246, 0.05); 
-            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1), inset 0 2px 4px rgba(0,0,0,0.05); 
-            transform: translateY(-2px); 
+        input::placeholder { color: var(--dim); transition: color 0.25s; }
+        input:focus {
+            border-color: rgba(59, 130, 246, 0.6); background: rgba(59, 130, 246, 0.05);
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1), inset 0 2px 4px rgba(0,0,0,0.05);
+            transform: translateY(-1px);
         }
         input:focus::placeholder { color: transparent; }
-        
+
         .pwd-input { padding-right: 48px; }
-        .toggle-pwd-btn { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: transparent; border: none; color: var(--dim); cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: all 0.2s; outline: none; -webkit-appearance: none; appearance: none; }
+        .toggle-pwd-btn { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: transparent; border: none; color: var(--dim); cursor: pointer; width: 34px; height: 34px; min-width: 34px; min-height: 34px; max-width: 34px; max-height: 34px; aspect-ratio: 1 / 1; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: all 0.2s; outline: none; box-sizing: border-box; }
         .toggle-pwd-btn:hover { color: var(--text); background: rgba(128,128,128,0.1); }
         .toggle-pwd-btn svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
         .eye-on { display: none; }
-        .pwd-strength-wrap { margin: 4px 0 0; display: none; flex-direction: column; gap: 3px; }
+        .pwd-strength-wrap { margin: 4px 0 12px; display: none; flex-direction: column; gap: 3px; }
         .pwd-strength-wrap.show { display: flex; }
         .pwd-strength-bar { height: 3px; border-radius: 999px; background: rgba(128,128,128,0.2); overflow: hidden; }
         .pwd-strength-fill { display: block; height: 100%; width: 0; border-radius: 999px; transition: width 0.25s, background 0.25s; }
         .pwd-strength-fill.weak { width: 33%; background: #ef4444; }
         .pwd-strength-fill.medium { width: 66%; background: #f59e0b; }
         .pwd-strength-fill.strong { width: 100%; background: #10b981; }
-        .pwd-strength-label { font-size: 0.7rem; color: var(--dim); margin: 0; line-height: 1.15; }
+        .pwd-strength-label { font-size: 0.72rem; color: var(--dim); margin: 0; line-height: 1.2; text-align: left; }
 
         .invite-wrapper {
             max-height: 0; overflow: hidden; opacity: 0; transform: translateY(-10px);
-            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
         }
         .invite-wrapper.show {
             max-height: 100px; opacity: 1; transform: translateY(0); margin-bottom: 16px; overflow: visible;
         }
-        
+
         .submit-btn {
-            width: 100%; padding: 18px; background: var(--accent); border: none;
+            width: 100%; padding: 17px; background: var(--accent); border: none;
             color: #fff; font-weight: 700; border-radius: 16px; cursor: pointer;
-            margin-top: 15px; font-size: 1rem; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            margin-top: 8px; font-size: 0.98rem; min-height: var(--zz-touch-min);
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
             letter-spacing: 0.5px; text-transform: uppercase;
-            box-shadow: 0 8px 20px rgba(59, 130, 246, 0.2); position: relative; overflow: hidden;
+            box-shadow: 0 8px 20px rgba(59, 130, 246, 0.22); position: relative; overflow: hidden;
+            touch-action: manipulation;
         }
         .submit-btn::after {
             content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
             background: linear-gradient(to right, transparent, rgba(255,255,255,0.2), transparent);
             transform: skewX(-20deg); transition: 0.5s;
         }
-        .submit-btn:hover:not(:disabled) { 
-            background: #2563eb; transform: translateY(-2px); 
-            box-shadow: 0 12px 25px rgba(59, 130, 246, 0.35); 
+        .submit-btn:hover:not(:disabled) {
+            background: #2563eb; transform: translateY(-2px);
+            box-shadow: 0 12px 25px rgba(59, 130, 246, 0.35);
         }
         .submit-btn:hover::after { left: 150%; }
-        .submit-btn:active:not(:disabled) { transform: translateY(1px); scale: 0.98; box-shadow: 0 4px 10px rgba(59, 130, 246, 0.2); }
+        .submit-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 4px 10px rgba(59, 130, 246, 0.2); }
         .submit-btn:disabled { background: var(--panel); border: 1px solid var(--border); color: var(--dim); box-shadow: none; cursor: not-allowed; }
-        
-        .toggle { 
-            margin-top: 30px; color: var(--dim); font-size: 0.9rem; cursor: pointer; transition: all 0.2s; 
-            padding: 10px; border-radius: 10px; display: inline-block;
+
+        .toggle {
+            margin-top: 22px; color: var(--dim); font-size: 0.9rem; cursor: pointer; transition: all 0.2s;
+            padding: 10px 14px; border-radius: 10px; display: inline-block;
         }
         .toggle:hover { color: var(--text); background: rgba(128,128,128,0.1); }
-        .toggle b { color: var(--accent); font-weight: 600; transition: color 0.2s; }
-        .toggle:hover b { color: #60a5fa; }
+        .toggle b { color: var(--accent); font-weight: 600; }
 
         .twofa-step { display: none; }
         .twofa-step.active { display: block; }
@@ -178,191 +252,127 @@
         .auth-notice-text { margin: 0; font-size: 0.82rem; color: var(--dim); }
         .auth-notice-countdown { margin: 8px 0 0; font-size: 0.82rem; font-weight: 700; color: #fbbf24; }
         :root.light-mode .auth-notice-countdown { color: #b45309; }
+        .auth-error {
+            display: none; text-align: left; margin: 0 0 16px; padding: 12px 15px;
+            border-radius: 14px; border: 1px solid rgba(239, 68, 68, 0.35);
+            background: rgba(239, 68, 68, 0.1); color: #fecaca;
+            font-size: 0.86rem; line-height: 1.45; font-weight: 500;
+        }
+        .auth-error.show { display: block; }
+        :root.light-mode .auth-error { color: #b91c1c; background: rgba(239, 68, 68, 0.08); }
 
-        .lang-switcher-container { margin-top: 25px; position: relative; width: 100%; display: flex; justify-content: center; }
-        .theme-toggle-panel { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border-radius: 14px; background: rgba(128,128,128,0.05); border: 1px solid var(--border); cursor: pointer; transition: all 0.2s; color: var(--dim); font-size: 0.85rem; font-weight: 600; -webkit-user-select: none; user-select: none; }
-        .theme-toggle-panel:hover { background: rgba(128,128,128,0.1); color: var(--text); border-color: rgba(128,128,128,0.2); }
-        
-        .lang-dropdown { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%) translateY(8px); background: var(--panel); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 15px 40px rgba(0,0,0,0.6); padding: 4px 0; -webkit-backdrop-filter: blur(25px); backdrop-filter: blur(25px); opacity: 0; visibility: hidden; transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); z-index: 2001; min-width: 140px; }
+        .login-utils-bar {
+            margin-top: 22px; position: relative; width: 100%;
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+        }
+        .lang-wrap { position: relative; }
+        .theme-toggle-panel {
+            display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+            padding: 10px 14px; min-height: 42px; border-radius: 14px;
+            background: rgba(128,128,128,0.06); border: 1px solid var(--border);
+            cursor: pointer; transition: all 0.2s; color: var(--dim);
+            font-size: 0.82rem; font-weight: 600; font-family: inherit;
+            -webkit-user-select: none; user-select: none;
+        }
+        .theme-toggle-panel:hover { background: rgba(128,128,128,0.12); color: var(--text); }
+        .theme-toggle-panel.is-active {
+            border-color: rgba(59, 130, 246, 0.45);
+            color: var(--accent);
+            background: rgba(59, 130, 246, 0.1);
+        }
+        .theme-toggle-panel svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+        .lang-dropdown {
+            position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%) translateY(8px);
+            background: var(--panel-solid); border: 1px solid var(--border); border-radius: 14px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.45); padding: 6px; overflow: hidden;
+            opacity: 0; visibility: hidden; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 2001; min-width: 152px;
+        }
         .lang-dropdown.show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
-        
-
         .lang-dropdown.drop-up { top: auto; bottom: calc(100% + 8px); transform: translateX(-50%) translateY(8px); }
         .lang-dropdown.drop-up.show { transform: translateX(-50%) translateY(0); }
-        
-        .lang-item { padding: 10px 16px; cursor: pointer; font-size: 0.9rem; color: var(--text); transition: background 0.15s; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
-        .lang-item:hover { background: rgba(128,128,128,0.1); color: var(--accent); }
-    
-:root {
-    --zz-touch-min: 44px;
-    --zz-content-max: 1400px;
-    --zz-safe-b: env(safe-area-inset-bottom, 0px);
-    --zz-safe-t: env(safe-area-inset-top, 0px);
-    --zz-safe-l: env(safe-area-inset-left, 0px);
-    --zz-safe-r: env(safe-area-inset-right, 0px);
-}
+        .lang-item { padding: 10px 14px; border-radius: 10px; cursor: pointer; font-size: 0.88rem; color: var(--text); transition: background 0.15s, color 0.15s; font-weight: 600; display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
+        .lang-item:hover { background: rgba(128,128,128,0.12); color: var(--accent); }
+        .lang-item.active { background: rgba(59,130,246,0.12); color: var(--accent); }
 
-html {
-    scroll-behavior: smooth;
-}
+        .modal-overlay {
+            position: fixed; inset: 0; z-index: 2500; display: none;
+            align-items: center; justify-content: center;
+            padding: max(16px, var(--zz-safe-t)) max(16px, var(--zz-safe-b));
+            background: rgba(3, 4, 7, 0.85);
+            -webkit-backdrop-filter: blur(15px); backdrop-filter: blur(15px);
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-card {
+            background: var(--panel-solid); border: 1px solid var(--border);
+            border-radius: 24px; padding: 24px; width: 100%; max-width: 420px;
+            box-shadow: 0 30px 70px rgba(0,0,0,0.55);
+        }
+        .zz-dialog-title { margin: 0 0 12px; font-size: 1.05rem; font-weight: 800; color: var(--text); }
+        .zz-dialog-msg { margin: 0 0 18px; font-size: 0.9rem; line-height: 1.45; color: var(--dim); white-space: pre-wrap; word-break: break-word; }
+        .zz-dialog-msg.is-hidden { display: none; }
+        .zz-dialog-input { display: none; width: 100%; margin-bottom: 14px; }
+        .zz-dialog-input.open { display: block; }
+        .zz-dialog-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+        .zz-dialog-actions .submit-btn { width: auto; min-width: 100px; padding: 12px 18px; margin-top: 0; font-size: 0.85rem; }
+        .zz-dialog-actions .zz-btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); box-shadow: none; }
+        .zz-dialog-actions .zz-btn-danger { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.35); color: #ef4444; box-shadow: none; }
 
-@supports (height: 100dvh) {
-    .zz-full-height { min-height: 100dvh; }
-}
+        .zz-toast-host { position: fixed; bottom: calc(20px + var(--zz-safe-b)); left: 50%; transform: translateX(-50%); z-index: 12000; display: flex; flex-direction: column-reverse; gap: 8px; pointer-events: none; width: min(420px, calc(100vw - 24px)); }
+        .zz-toast { padding: 12px 16px; border-radius: 14px; background: var(--panel-solid); border: 1px solid var(--border); box-shadow: 0 12px 32px rgba(0,0,0,0.45); font-size: 0.86rem; font-weight: 600; color: var(--text); opacity: 0; transform: translateY(10px); transition: opacity 0.25s, transform 0.25s; }
+        .zz-toast.show { opacity: 1; transform: translateY(0); }
+        .zz-toast.error { border-color: rgba(239,68,68,0.42); background: rgba(239,68,68,0.12); color: var(--error); }
+        .hidden-element { display: none !important; }
 
-button, .nav-btn, .side-nav-btn, .tab-btn, .action-btn, .big-btn, a.side-nav-btn {
-    min-height: var(--zz-touch-min);
-    touch-action: manipulation;
-}
 
-input, textarea, select {
-    font-size: 16px;
-    touch-action: manipulation;
-}
+        html.lite-mode .ambient-glow { display: none !important; }
+        html.lite-mode .login-card,
+        html.lite-mode .modal-overlay {
+            -webkit-backdrop-filter: none !important;
+            backdrop-filter: none !important;
+        }
+        html.lite-mode .login-card {
+            background: var(--panel-solid) !important;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.2) !important;
+        }
+        html.lite-mode .logo-icon { filter: none !important; }
+        html.lite-mode .submit-btn { box-shadow: none !important; }
+        html.lite-mode .submit-btn::after { display: none !important; }
+        html.lite-mode *, html.lite-mode *::before, html.lite-mode *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.05s !important;
+        }
+        html.lite-mode .login-container { opacity: 1 !important; transform: none !important; }
 
-.zz-app-shell {
-    width: 100%;
-    max-width: var(--zz-content-max);
-    margin-left: auto;
-    margin-right: auto;
-    padding-left: max(12px, var(--zz-safe-l));
-    padding-right: max(12px, var(--zz-safe-r));
-}
-
-.modal-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 2500;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: max(16px, var(--zz-safe-t)) max(16px, var(--zz-safe-b));
-    background: rgba(3, 4, 7, 0.85);
-    -webkit-backdrop-filter: blur(15px);
-    backdrop-filter: blur(15px);
-}
-
-.modal-overlay.active { display: flex; }
-
-.modal-card {
-    background: var(--panel, rgba(11, 17, 32, 0.92));
-    border: 1px solid var(--border, rgba(255,255,255,0.08));
-    border-radius: 24px;
-    padding: 24px;
-    width: 100%;
-    max-width: 420px;
-    box-shadow: 0 30px 70px rgba(0,0,0,0.55);
-}
-.zz-dialog-msg { margin: 0 0 18px; font-size: 0.9rem; line-height: 1.45; color: var(--dim); white-space: pre-wrap; word-break: break-word; }
-.zz-dialog-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
-.zz-dialog-actions .zz-btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); box-shadow: none; }
-.zz-dialog-actions .zz-btn-danger { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.35); color: #fca5a5; box-shadow: none; }
-.zz-toast-host { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); z-index: 12000; display: flex; flex-direction: column-reverse; gap: 8px; pointer-events: none; width: min(420px, calc(100vw - 24px)); }
-.zz-toast { padding: 12px 16px; border-radius: 14px; background: var(--panel-solid, #0c1118); border: 1px solid var(--border); box-shadow: 0 12px 32px rgba(0,0,0,0.45); font-size: 0.86rem; font-weight: 600; color: var(--text); opacity: 0; transform: translateY(10px); transition: opacity 0.28s, transform 0.28s; }
-.zz-toast.show { opacity: 1; transform: translateY(0); }
-.zz-toast.error { border-color: rgba(239,68,68,0.42); background: rgba(239,68,68,0.1); color: #fecaca; }
-.hidden-element { display: none !important; }
-.zz-dialog-title { margin: 0 0 12px; font-size: 1.05rem; font-weight: 800; color: var(--text); }
-.zz-dialog-input { display: none; width: 100%; margin-bottom: 14px; }
-.zz-dialog-input.open { display: block; }
-.zz-dialog-msg.is-hidden { display: none; }
-
-.side-nav-btn {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 14px 16px;
-    margin-bottom: 8px;
-    width: 100%;
-    border-radius: 14px;
-    background: transparent;
-    border: 1px solid transparent;
-    color: var(--text, #e2e8f0);
-    font-size: 1rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.2s, color 0.2s, border-color 0.2s;
-    font-family: inherit;
-    text-decoration: none;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.side-nav-btn.active {
-    background: rgba(59, 130, 246, 0.12);
-    color: var(--accent, #3b82f6);
-    border-color: rgba(59, 130, 246, 0.25);
-    cursor: default;
-}
-
-.side-nav-btn.active:hover,
-.side-nav-btn.active:focus-visible {
-    background: rgba(59, 130, 246, 0.12);
-    color: var(--accent, #3b82f6);
-}
-
-.side-nav-btn:not(.active):hover,
-.side-nav-btn:not(.active):focus-visible {
-    background: rgba(128, 128, 128, 0.12);
-    color: var(--accent, #3b82f6);
-}
-
-@media (hover: none) and (pointer: coarse) {
-    .side-nav-btn:not(.active):active {
-        background: rgba(128, 128, 128, 0.14);
-        color: var(--accent, #3b82f6);
-    }
-    .side-nav-btn.active:active {
-        background: rgba(59, 130, 246, 0.12);
-        color: var(--accent, #3b82f6);
-    }
-}
-
-@media (max-width: 480px) {
-    body { padding-top: 120px !important; }
-    header { height: 56px !important; padding: 8px 10px !important; }
-    .tabs { top: 56px !important; }
-    .side-panel { width: min(92vw, 300px); left: calc(-1 * min(92vw, 300px) - 20px); padding-bottom: calc(20px + var(--zz-safe-b)); }
-    .nav-btn, .tab-btn { padding: 10px 14px; font-size: 0.82rem; }
-    .upload-zone { padding: 28px 16px !important; }
-    .modal-content { width: 100% !important; max-width: 100% !important; border-radius: 20px 20px 0 0 !important; margin-bottom: 0 !important; }
-    .modal { padding: 0 !important; align-items: flex-end !important; }
-}
-
-@media (min-width: 481px) and (max-width: 768px) {
-    body { padding-top: 128px !important; }
-}
-
-@media (min-width: 769px) and (max-width: 1024px) {
-    .zz-app-shell { padding-left: 20px; padding-right: 20px; }
-}
-
-@media (min-width: 1025px) {
-    .zz-app-shell { padding-left: 28px; padding-right: 28px; }
-}
-
-@media (min-width: 1600px) {
-    :root { --zz-content-max: 1600px; }
-}
-
-@media (hover: none) and (pointer: coarse) {
-    .action-btn, .comment-del-btn, .modal-close { min-width: var(--zz-touch-min); min-height: var(--zz-touch-min); }
-    .files-table tr.row-clickable:active { background: rgba(59, 130, 246, 0.08); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-        scroll-behavior: auto !important;
-    }
-}
-
-@media (orientation: landscape) and (max-height: 500px) {
-    body { padding-top: 100px !important; }
-    .modal-content { height: 92vh !important; max-height: 92vh !important; }
-}
-
+        @media (max-width: 480px) {
+            .login-card { padding: 30px 22px; border-radius: 22px; }
+            .logo-area { margin-bottom: 20px; }
+            .logo-text { font-size: 1.85rem; }
+        }
+        ::selection { background: rgba(59, 130, 246, 0.32); color: inherit; }
+        button:focus-visible, a:focus-visible { outline: 2px solid rgba(59, 130, 246, 0.6); outline-offset: 2px; border-radius: 12px; }
+        input:focus-visible, textarea:focus-visible { outline: none; }
+        body, .login-container { transition: background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, color 0.22s ease; }
+        .theme-seg-wrap { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); align-items: center; padding: 3px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); min-width: 118px; -webkit-user-select: none; user-select: none; overflow: hidden; }
+        :root.light-mode .theme-seg-wrap { background: rgba(15, 23, 42, 0.06); }
+        .theme-seg-thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 10px; background: var(--accent); box-shadow: 0 4px 14px var(--accent-glow); transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), background 0.24s ease, box-shadow 0.24s ease; pointer-events: none; z-index: 0; }
+        .theme-seg-wrap[data-theme="dark"] .theme-seg-thumb { transform: translateX(0%); }
+        .theme-seg-wrap[data-theme="amoled"] .theme-seg-thumb { transform: translateX(100%); background: #141417; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+        .theme-seg-wrap[data-theme="light"] .theme-seg-thumb { transform: translateX(200%); }
+        .theme-seg-btn { position: relative; z-index: 1; height: 32px; border: none; background: transparent; color: var(--dim); border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: color 0.22s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+        .theme-seg-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .theme-seg-btn:hover { color: var(--text); }
+        .theme-seg-btn.active { color: #fff; }
+        .theme-seg-btn:active { transform: scale(0.93); }
+        @keyframes zzDropIn { from { opacity: 0; transform: translateX(-50%) translateY(-6px) scale(0.97); } to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); } }
+        .lang-dropdown.show { animation: zzDropIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+        .login-container, .input-group input, .btn-primary, .theme-toggle-panel { transition: background 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease; }
+        .btn-primary:active, .theme-toggle-panel:active { transform: scale(0.96); }
+        html.lite-mode *:not(.spin), html.lite-mode *::before, html.lite-mode *::after { animation: none !important; transition: none !important; }
+        html.lite-mode .lang-dropdown.show, html.lite-mode .theme-seg-thumb { animation: none !important; transition: none !important; }
+        html.lite-mode .btn-primary:active, html.lite-mode .theme-toggle-panel:active, html.lite-mode .theme-seg-btn:active { transform: none !important; }
     </style>
 </head>
 <body>
@@ -374,22 +384,25 @@ input, textarea, select {
             <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             <span class="logo-text">ZipZapper</span>
         </div>
-        
+
         <div class="login-card" id="card">
             <h2 id="t">Sign In</h2>
+            <p class="hub-sub" id="hub-sub"></p>
+
             <div id="auth-notice" class="auth-notice" hidden>
                 <p class="auth-notice-title" id="auth-notice-title"></p>
                 <p class="auth-notice-text" id="auth-notice-text"></p>
                 <p class="auth-notice-countdown" id="auth-notice-countdown"></p>
             </div>
+            <div id="auth-error" class="auth-error" role="alert" hidden></div>
 
             <div id="login-fields" class="login-fields">
                 <div class="input-group">
                     <input type="text" id="u" placeholder="Username" autocomplete="username" spellcheck="false" maxlength="16">
                 </div>
-                <div class="input-group">
+                <div class="input-group" id="pwd-group">
                     <input type="password" id="p" class="pwd-input" placeholder="Password" autocomplete="current-password" maxlength="128">
-                    <button type="button" class="toggle-pwd-btn" onclick="togglePwd('p', this)" aria-label="Показать пароль" title="Показать пароль">
+                    <button type="button" class="toggle-pwd-btn" id="pwd-eye-btn" onclick="togglePwd('p', this)" aria-label="Show password" title="Show password">
                         <svg class="eye-on" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                         <svg class="eye-off" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                     </button>
@@ -401,7 +414,7 @@ input, textarea, select {
                 <div class="invite-wrapper" id="i-wrap">
                     <div class="input-group mb-0">
                         <input type="password" id="i" class="pwd-input" placeholder="Invite Code" autocomplete="off" data-lpignore="true" data-1p-ignore="true">
-                        <button type="button" class="toggle-pwd-btn" onclick="togglePwd('i', this)" aria-label="Показать код" title="Показать код">
+                        <button type="button" class="toggle-pwd-btn" onclick="togglePwd('i', this)" aria-label="Show invite code" title="Show invite code">
                             <svg class="eye-on" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             <svg class="eye-off" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                         </button>
@@ -420,21 +433,33 @@ input, textarea, select {
                 </label>
                 <div class="twofa-wait" id="twofa-wait"></div>
             </div>
-            
+
             <button class="submit-btn" id="s-btn" onclick="send()">Continue</button>
-            
+
             <div class="toggle" onclick="swap()" id="m">No account? <b>Create</b></div>
         </div>
-        
-        <div class="lang-switcher-container">
-            <div class="theme-toggle-panel" id="lang-menu-btn" onclick="toggleLangMenu(event)">
-                <span id="lang-switch-text">Language</span>
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+
+        <div class="login-utils-bar">
+            <div class="lang-wrap">
+                <button type="button" class="theme-toggle-panel" id="lang-menu-btn" onclick="toggleLangMenu(event)">
+                    <span id="lang-switch-text">Language</span>
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                </button>
+                <div class="lang-dropdown" id="lang-dropdown">
+                    <div class="lang-item" data-lang-code="en" onclick="setLang('en', event)"><svg class="lang-flag" viewBox="0 0 18 13" aria-hidden="true"><rect width="18" height="13" fill="#fff"/><rect y="0" width="18" height="1" fill="#dc2626"/><rect y="2" width="18" height="1" fill="#dc2626"/><rect y="4" width="18" height="1" fill="#dc2626"/><rect y="6" width="18" height="1" fill="#dc2626"/><rect y="8" width="18" height="1" fill="#dc2626"/><rect y="10" width="18" height="1" fill="#dc2626"/><rect y="12" width="18" height="1" fill="#dc2626"/><rect width="8" height="7" fill="#1e3a8a"/><circle cx="1.8" cy="1.75" r="0.45" fill="#fff"/><circle cx="4" cy="1.75" r="0.45" fill="#fff"/><circle cx="6.2" cy="1.75" r="0.45" fill="#fff"/><circle cx="2.9" cy="3.5" r="0.45" fill="#fff"/><circle cx="5.1" cy="3.5" r="0.45" fill="#fff"/><circle cx="1.8" cy="5.25" r="0.45" fill="#fff"/><circle cx="4" cy="5.25" r="0.45" fill="#fff"/><circle cx="6.2" cy="5.25" r="0.45" fill="#fff"/></svg> English</div>
+                    <div class="lang-item" data-lang-code="ru" onclick="setLang('ru', event)"><svg class="lang-flag" viewBox="0 0 18 13" aria-hidden="true"><rect y="0" width="18" height="4.34" fill="#fff"/><rect y="4.33" width="18" height="4.34" fill="#2563eb"/><rect y="8.66" width="18" height="4.34" fill="#dc2626"/></svg> Русский</div>
+                </div>
             </div>
-            <div class="lang-dropdown" id="lang-dropdown">
-                <div class="lang-item" onclick="setLang('en', event)">🇺🇸 English</div>
-                <div class="lang-item" onclick="setLang('ru', event)">🇷🇺 Русский</div>
+            <div class="theme-seg-wrap" id="theme-seg" role="radiogroup" aria-label="Theme" data-theme="dark">
+                <div class="theme-seg-thumb" aria-hidden="true"></div>
+                <button type="button" class="theme-seg-btn" data-theme-val="dark" onclick="setTheme('dark')" title="Тёмная / Dark" aria-label="Dark"><svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+                <button type="button" class="theme-seg-btn" data-theme-val="amoled" onclick="setTheme('amoled')" title="AMOLED" aria-label="AMOLED"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a6 6 0 0 0 0 18z" fill="currentColor"/></svg></button>
+                <button type="button" class="theme-seg-btn" data-theme-val="light" onclick="setTheme('light')" title="Светлая / Light" aria-label="Light"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button>
             </div>
+            <button type="button" class="theme-toggle-panel" id="lite-btn" onclick="toggleLiteMode()">
+                <span id="lite-switch-text">Lite Mode</span>
+                <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </button>
         </div>
     </div>
 
@@ -499,6 +524,9 @@ input, textarea, select {
         _mode = 'confirm';
         return new Promise(resolve => { _resolve = v => resolve(!!v); zzEnsure(); zzSetup(opts); document.getElementById('zz-dialog-modal')?.classList.add('active'); });
     }
+    function isOpen() {
+        return !!document.getElementById('zz-dialog-modal')?.classList.contains('active');
+    }
     function toast(message, opts) {
         opts = opts || {}; if (!message) return;
         const host = document.getElementById('zz-toast-host'); if (!host) return;
@@ -507,7 +535,7 @@ input, textarea, select {
         requestAnimationFrame(() => el.classList.add('show'));
         setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 320); }, opts.ms || 3600);
     }
-    global.ZzUi = { confirm, toast };
+    global.ZzUi = { confirm, toast, isOpen };
 })(typeof window !== 'undefined' ? window : self);
 
 (function (global) {
@@ -534,9 +562,10 @@ input, textarea, select {
         const m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
         if (!m) return false;
         const a = +m[1], b = +m[2];
-        if (a === 10) return true;
+        if (a === 10 || a === 26) return true;
         if (a === 172 && b >= 16 && b <= 31) return true;
         if (a === 192 && b === 168) return true;
+        if (a === 100 && b >= 64 && b <= 127) return true;
         return a === 169 && b === 254;
     }
 
@@ -601,7 +630,7 @@ input, textarea, select {
             }
             const ok = await global.ZzUi.confirm({
                 title: 'Trust this server?',
-                message: (opts.firstMsg || 'Trust this server?\n\nSHA-256 (key):\n') + formatFingerprint(result.fingerprint),
+                message: (opts.firstMsg || 'Trust this server?\n\nSHA-256 (cert):\n') + formatFingerprint(result.fingerprint),
                 confirmLabel: 'Trust'
             });
             if (ok) {
@@ -641,86 +670,264 @@ input, textarea, select {
         resolvePinning
     };
 })(typeof window !== 'undefined' ? window : self);
-
     </script>
-<script>
+    <script>
+        let noRegMode = {{ 'true' if no_registration else 'false' }};
         let reg = false;
         let lockoutTimer = null;
         let accountDenyTimer = null;
         let twofaChallengeId = null;
         let twofaPollTimer = null;
-        let pendingLoginCreds = null;
         const CSRF_TOKEN = "{{ session.get('csrf_token', '') }}";
         const AUTH_USERNAME_RE = /^[a-zA-Z0-9\u0400-\u04FF\-_!@#%]+$/;
         const AUTH_PASSWORD_RE = /^[\x21-\x7E\u0400-\u04FF]+$/;
         const AUTH_USERNAME_MAX = 16;
         const AUTH_PASSWORD_MIN = 8;
         const AUTH_PASSWORD_MAX = 128;
-        const WEAK_PASSWORD_EXACT = new Set([
-            'password', 'password1', 'password12', 'password123', 'password1234',
-            '12345678', '123456789', '1234567890', 'qwerty12', 'qwertyui', 'admin123',
-            'letmein1', 'welcome1', 'пароль12', 'пароль123'
+        const RESERVED_USERNAMES = new Set([
+            'admin', 'root', 'system', '__system__', 'support', 'global', 'shared', 'everyone'
         ]);
+        const USERNAME_HOMOGLYPH_MAP = {
+            'а': 'a', 'в': 'b', 'е': 'e', 'ё': 'e', 'з': '3', 'і': 'i', 'ї': 'i',
+            'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p', 'с': 'c', 'т': 't',
+            'у': 'y', 'х': 'x', 'й': 'и',
+            '0': 'o', '1': 'i', 'l': 'i', '3': 'e', '4': 'a', '5': 's',
+            '@': 'a', '!': 'i'
+        };
+        function normalizeConfusableName(u) {
+            return String(u || '').trim().toLowerCase().split('').map(ch => USERNAME_HOMOGLYPH_MAP[ch] || ch).join('').replace(/[_\-!@#%]+/g, '');
+        }
+        function isReservedOrLookalike(u) {
+            const raw = String(u || '').trim().toLowerCase();
+            if (!raw || RESERVED_USERNAMES.has(raw)) return true;
+            const sk = normalizeConfusableName(raw);
+            return RESERVED_USERNAMES.has(sk);
+        }
+        const WEAK_PASSWORD_EXACT = new Set([
+            'password', 'password1', 'password12', 'password123', 'password1234', 'password1!',
+            'p@ssw0rd', 'passw0rd', '12345678', '123456789', '1234567890', '87654321', '98765432',
+            'qwerty12', 'qwerty123', 'qwerty123!', 'qwertyui', 'qwertyuiop', '1qaz2wsx', 'zaq12wsx', 'q1w2e3r4',
+            'admin123', 'admin123!', 'administrator', 'letmein1', 'welcome1', 'monkey12', 'dragon12',
+            'zipzapper', 'zipzapper1', 'пароль12', 'пароль123', 'пароль123!', 'йцукен12', 'йцукен123',
+            'йцукенгш', 'привет12', 'привет123', 'абвгдеёж'
+        ]);
+        const WEAK_PASSWORD_BASE_RE = /^(?:password|passw[0o]rd|qwerty|qwertz|azerty|admin|letmein|welcome|zipzapper|пароль|йцукен|привет|солнце|любовь)[0-9!@#$%^&*_.-]{0,6}$/i;
+        const WEAK_SEQUENCE_RE = /(?:0123|1234|2345|3456|4567|5678|6789|9876|8765|7654|6543|5432|4321|3210|abcd|bcde|cdef|defg|zyxw|yxwv|qwer|wert|erty|asdf|sdfg|zxcv|xcvb|1qaz|2wsx|zaq1|xsw2|йцук|цуке|укен|фыва|ывап|ячсм|чсми|олдж|джэ)/i;
 
+        function pwHasLower(p) { return /[a-z\u0451\u0430-\u044F]/.test(p); }
         function pwHasLetter(p) { return /[a-zA-Z\u0400-\u04FF]/.test(p); }
         function pwHasDigit(p) { return /\d/.test(p); }
-        function pwHasUpper(p) { return /[A-Z]/.test(p); }
+        function pwHasUpper(p) { return /[A-Z\u0401\u0410-\u042F]/.test(p); }
         function pwHasSpecial(p) { return /[^a-zA-Z0-9\u0400-\u04FF]/.test(p); }
+        function pwClassCount(p) {
+            return (pwHasLower(p) ? 1 : 0) + (pwHasUpper(p) ? 1 : 0) + (pwHasDigit(p) ? 1 : 0) + (pwHasSpecial(p) ? 1 : 0);
+        }
+
+        function passwordUsernameOverlap(p, username) {
+            const pLow = (p || '').toLowerCase();
+            const u = (username || '').trim().toLowerCase();
+            if (u.length < 3 || !pLow) return 'none';
+            let token = '';
+            if (pLow.includes(u)) token = u;
+            else {
+                const uStem = u.replace(/\d+$/, '');
+                if (uStem.length >= 4 && pLow.includes(uStem)) token = uStem;
+            }
+            if (!token) return 'none';
+            const rem = pLow.split(token).join('');
+            const remCore = rem.replace(/[0-9!@#$%^&*_.-]/g, '');
+            if (p.length < 12 || remCore.length < 5) return 'hard';
+            return 'soft';
+        }
+
+        function passwordIsCommonOrBase(p) {
+            const low = (p || '').toLowerCase();
+            return WEAK_PASSWORD_EXACT.has(low) || WEAK_PASSWORD_BASE_RE.test(low);
+        }
+
+        function passwordHardPredictable(p) {
+            if (!p) return false;
+            const uniq = new Set(p).size;
+            if (uniq < 4 || (p.length < 10 && uniq <= 4)) return true;
+            if (/(.)\1{3,}/.test(p) && uniq < 6) return true;
+            if (p.length < 12 && uniq / p.length < 0.45) return true;
+            if (p.length < 12 && WEAK_SEQUENCE_RE.test(p)) return true;
+            return false;
+        }
 
         function passwordLooksRepetitive(p) {
             if (/(.)\1{3,}/.test(p)) return true;
             if (/(.{2,4})\1{2,}/i.test(p)) return true;
-            if (/(?:0123|1234|2345|3456|4567|5678|6789|abcd|bcde|cdef|qwert|йцуке|фыва)/i.test(p)) return true;
+            if (WEAK_SEQUENCE_RE.test(p)) return true;
             if (/(?:123|321|111|000|999)$/.test(p)) return true;
-            if (p.length < 14 && new Set(p).size / p.length < 0.45) return true;
+            if (p.length < 12 && new Set(p).size / p.length < 0.5) return true;
+            if (p.length < 16 && new Set(p).size / p.length < 0.45) return true;
             return false;
         }
 
-        function passwordMeetsMinimum(p) {
-            if (!p || p.length < AUTH_PASSWORD_MIN || p.length > AUTH_PASSWORD_MAX) return false;
-            if (!AUTH_PASSWORD_RE.test(p)) return false;
-            if (!pwHasLetter(p) || !pwHasDigit(p)) return false;
-            if (!pwHasUpper(p) && !pwHasSpecial(p)) return false;
-            if (WEAK_PASSWORD_EXACT.has(p.toLowerCase())) return false;
-            return true;
+        function passwordMeetsMinimum(p, username) {
+            return passwordStrengthLevel(p, username).ok;
         }
 
-        function passwordStrengthLevel(p) {
+        function passwordStrengthLevel(p, username) {
             if (!p) return { level: 'weak', ok: false, reason: 'empty' };
             if (p.length < AUTH_PASSWORD_MIN) return { level: 'weak', ok: false, reason: 'short' };
             if (p.length > AUTH_PASSWORD_MAX) return { level: 'weak', ok: false, reason: 'long' };
             if (!AUTH_PASSWORD_RE.test(p)) return { level: 'weak', ok: false, reason: 'chars' };
-            if (WEAK_PASSWORD_EXACT.has(p.toLowerCase())) return { level: 'weak', ok: false, reason: 'common' };
+            if (passwordIsCommonOrBase(p)) return { level: 'weak', ok: false, reason: 'common' };
+            const unameOv = passwordUsernameOverlap(p, username);
+            if (unameOv === 'hard') return { level: 'weak', ok: false, reason: 'username' };
+            if (passwordHardPredictable(p)) return { level: 'weak', ok: false, reason: 'seq' };
+            const clsCnt = pwClassCount(p);
             const hasLetter = pwHasLetter(p);
             const hasDigit = pwHasDigit(p);
-            const hasUpper = pwHasUpper(p);
             const hasSpecial = pwHasSpecial(p);
-            const repetitive = passwordLooksRepetitive(p);
-            if (!hasLetter || !hasDigit || (!hasUpper && !hasSpecial)) {
+            if (clsCnt < 3 || !hasLetter || (!hasDigit && !hasSpecial)) {
                 return { level: 'weak', ok: false, reason: 'need_mix' };
             }
-            const uniq = new Set(p).size / p.length;
-            if (hasUpper && hasSpecial && !repetitive) return { level: 'strong', ok: true, reason: null };
-            if (p.length >= 12 && hasUpper && hasSpecial && !repetitive) return { level: 'strong', ok: true, reason: null };
-            if (p.length >= 14 && (hasUpper || hasSpecial) && !repetitive && uniq >= 0.5) {
-                return { level: 'strong', ok: true, reason: null };
+            const uniq = new Set(p).size;
+            const repetitive = passwordLooksRepetitive(p);
+            if (unameOv === 'none' && !repetitive) {
+                if (clsCnt === 4 && p.length >= 10 && uniq >= 6) return { level: 'strong', ok: true, reason: null };
+                if (clsCnt >= 3 && p.length >= 14 && uniq / p.length >= 0.5) {
+                    return { level: 'strong', ok: true, reason: null };
+                }
             }
             return { level: 'medium', ok: true, reason: null };
         }
+
+        const TRANSLATIONS = {
+            en: {
+                "page_title": "Sign in — ZipZapper",
+                "title_hub": "Enter Home Hub",
+                "hub_login_hint": "Enter your username — instant sign-in without registration or password.",
+                "title_login": "Sign In",
+                "title_reg": "Sign Up",
+                "ph_login": "Username",
+                "ph_pass": "Password",
+                "ph_invite": "Invite Code",
+                "btn_continue": "Continue",
+                "btn_enter": "Enter Hub",
+                "toggle_no_acc": "No account? <b>Create</b>",
+                "toggle_has_acc": "Already have an account? <b>Sign In</b>",
+                "btn_processing": "PROCESSING...",
+                "btn_success": "SUCCESS",
+                "btn_lockout": "LOCKED",
+                "err_auth": "Authentication failed",
+                "err_conn": "Connection to server failed",
+                "err_username_chars": "Username: 1–16 letters, digits, or - _ ! @ # %",
+                "err_username_reserved": "This username is reserved by the system",
+                "err_auth_chars": "Login up to 16 chars; password 8–128 (3 of 4: a–z, A–Z, 0–9, !@#)",
+                "err_pwd_weak": "Password too weak — need at least 3 of 4: a–z, A–Z, 0–9, !@#",
+                "err_pwd_username": "Password must not include or repeat your username",
+                "err_pwd_common": "This password is too common — choose a more unique one",
+                "err_pwd_seq": "Avoid predictable sequences or repeated characters",
+                "err_code_invalid_credentials": "Incorrect username or password. Try creating an account or check your details.",
+                "err_code_username_taken": "This username is already taken. Sign in or choose another name.",
+                "err_code_username_similar": "This username is too similar to an existing account. Please choose another name.",
+                "err_code_username_reserved": "This username is reserved or too similar to a system name.",
+                "err_code_invite_invalid": "Invite code is invalid or already used.",
+                "err_code_missing_fields": "Please fill in all fields.",
+                "err_code_reg_disabled": "Registration is not needed — just enter your username to sign in.",
+                "err_code_account_banned": "This account is currently suspended.",
+                "lang_switch": "Language",
+                "theme_switch": "Theme",
+                "theme_dark": "Dark",
+                "theme_amoled": "AMOLED",
+                "theme_light": "Light",
+                "lite_switch": "Lite Mode",
+                "local_err": "ERROR: Local file execution. Server unavailable.",
+                "twofa_title": "Confirm sign-in",
+                "twofa_hint": "Enter the 6-digit code shown on your other signed-in device, or approve the login there.",
+                "twofa_hint_offline": "No active device is currently online (e.g. a private tab was closed). Reopen the previous session or try again automatically once the 24h offline protection window expires.",
+                "twofa_wait": "Waiting for approval on another device…",
+                "twofa_wait_offline": "Sleep protection stays active for about {time}",
+                "twofa_bad": "Invalid code",
+                "deny_notice_title": "Sign-in denied for this account",
+                "deny_notice_hint": "Only this account is blocked on this device. You can sign in with another account.",
+                "deny_countdown": "Try again with this account in {time}",
+                "remember_device": "Remember on this device",
+                "pwd_show": "Show password",
+                "pwd_hide": "Hide password"
+            },
+            ru: {
+                "page_title": "Вход — ZipZapper",
+                "title_hub": "Вход в домашний хаб",
+                "hub_login_hint": "Введите логин — вход сразу без регистрации и пароля.",
+                "title_login": "Вход в систему",
+                "title_reg": "Регистрация",
+                "ph_login": "Логин",
+                "ph_pass": "Пароль",
+                "ph_invite": "Код приглашения",
+                "btn_continue": "Продолжить",
+                "btn_enter": "Войти в хаб",
+                "toggle_no_acc": "Нет аккаунта? <b>Создать</b>",
+                "toggle_has_acc": "Уже есть аккаунт? <b>Войти</b>",
+                "btn_processing": "ОБРАБОТКА...",
+                "btn_success": "УСПЕШНО",
+                "btn_lockout": "БЛОКИРОВКА",
+                "err_auth": "Ошибка авторизации",
+                "err_conn": "Ошибка соединения с сервером ZipZapper",
+                "err_username_chars": "Логин: от 1 до 16 символов (буквы, цифры или - _ ! @ # %)",
+                "err_username_reserved": "Этот логин зарезервирован системой",
+                "err_auth_chars": "Логин до 16 символов; пароль 8–128 (3 из 4: a–z, A–Z, 0–9, !@#)",
+                "err_pwd_weak": "Слабый пароль — нужны хотя бы 3 из 4 типов: a–z, A–Z, 0–9, !@#",
+                "err_pwd_username": "Пароль не должен повторять или включать ваш логин",
+                "err_pwd_common": "Этот пароль слишком часто используют — выберите более сложный",
+                "err_pwd_seq": "Избегайте простых последовательностей и повторяющихся символов",
+                "err_code_invalid_credentials": "Неверный логин или пароль. Попробуйте создать аккаунт или проверьте данные.",
+                "err_code_username_taken": "Это имя уже занято. Войдите в существующий аккаунт или выберите другой логин.",
+                "err_code_username_similar": "Это имя слишком похоже на уже существующий аккаунт — выберите более уникальное.",
+                "err_code_username_reserved": "Это имя зарезервировано системой или слишком похоже на служебное.",
+                "err_code_invite_invalid": "Код приглашения недействителен или уже использован.",
+                "err_code_missing_fields": "Заполните все обязательные поля.",
+                "err_code_reg_disabled": "Регистрация не требуется — просто войдите по логину.",
+                "err_code_account_banned": "Доступ к этому аккаунту ограничен.",
+                "lang_switch": "Язык",
+                "theme_switch": "Тема",
+                "theme_dark": "Тёмная",
+                "theme_amoled": "AMOLED",
+                "theme_light": "Светлая",
+                "lite_switch": "Слабые устр.",
+                "local_err": "ОШИБКА: Запуск из локального файла. Сервер недоступен.",
+                "twofa_title": "Подтвердите вход",
+                "twofa_hint": "Введите 6-значный код с другого устройства, где вы уже вошли, или подтвердите вход там.",
+                "twofa_hint_offline": "Открытых вкладок сейчас нет (например, прежняя сессия была в приватном окне). Откройте прежнюю сессию или повторите вход автоматически после завершения суточной офлайн-защиты.",
+                "twofa_wait": "Ожидание подтверждения на другом устройстве…",
+                "twofa_wait_offline": "Защита активна ещё примерно {time} (при неактивности снимается автоматически)",
+                "twofa_bad": "Неверный код",
+                "deny_notice_title": "Вход в этот аккаунт отклонён",
+                "deny_notice_hint": "Заблокирован только этот аккаунт с этого устройства. Можно войти под другим логином.",
+                "deny_countdown": "Повторить вход в этот аккаунт через {time}",
+                "remember_device": "Запомнить на этом устройстве",
+                "pwd_show": "Показать пароль",
+                "pwd_hide": "Скрыть пароль"
+            }
+        };
+
+        let currentLang = localStorage.getItem('lang') || 'en';
+        let dict = TRANSLATIONS[currentLang] || TRANSLATIONS['en'];
+
+        const titleEl = document.getElementById('t');
+        const subEl = document.getElementById('hub-sub');
+        const toggleEl = document.getElementById('m');
+        const cardEl = document.getElementById('card');
+        const btnEl = document.getElementById('s-btn');
 
         function updatePasswordStrengthUi() {
             const wrap = document.getElementById('pwd-strength-wrap');
             const fill = document.getElementById('pwd-strength-fill');
             const label = document.getElementById('pwd-strength-label');
             if (!wrap || !fill || !label) return;
-            if (!reg) { wrap.classList.remove('show'); return; }
+            if (noRegMode || !reg) { wrap.classList.remove('show'); return; }
             wrap.classList.add('show');
             const p = document.getElementById('p').value;
-            const { level, reason } = passwordStrengthLevel(p);
+            const uname = (document.getElementById('u')?.value || '').trim();
+            const { level, reason } = passwordStrengthLevel(p, uname);
             fill.className = 'pwd-strength-fill' + (p ? ' ' + level : '');
             const labels = currentLang === 'ru'
-                ? { weak: 'Слабый', medium: 'Нормальный', strong: 'Надёжный', empty: 'Мин. 8: буквы, цифра, A–Z или !@#', chars: 'Недопустимые символы', short: 'Минимум 8 символов', need_mix: 'Нужны буквы, цифра и A–Z или !@#', common: 'Слишком простой пароль' }
-                : { weak: 'Weak', medium: 'Fair', strong: 'Strong', empty: 'Min 8: letters, digit, A–Z or !@#', chars: 'Invalid characters', short: 'At least 8 characters', need_mix: 'Need letters, digit, and A–Z or !@#', common: 'Too common' };
+                ? { weak: 'Слабый', medium: 'Нормальный', strong: 'Надёжный', empty: 'Мин. 8 (3 из 4): a–z, A–Z, 0–9, !@#', chars: 'Недопустимые символы', short: 'Минимум 8 символов', long: 'Слишком длинный пароль', need_mix: 'Нужны 3 из 4: a–z, A–Z, 0–9, !@#', common: 'Слишком простой пароль', username: 'Не включайте свой логин в пароль', seq: 'Избегайте простых последовательностей' }
+                : { weak: 'Weak', medium: 'Fair', strong: 'Strong', empty: 'Min 8 (3 of 4): a–z, A–Z, 0–9, !@#', chars: 'Invalid characters', short: 'At least 8 characters', long: 'Password is too long', need_mix: 'Need 3 of 4: a–z, A–Z, 0–9, !@#', common: 'Too common', username: 'Do not include your username', seq: 'Avoid simple sequences or repeats' };
             if (!p) label.textContent = labels.empty;
             else if (reason && labels[reason]) label.textContent = labels[reason];
             else label.textContent = labels[level];
@@ -731,95 +938,191 @@ input, textarea, select {
             const p = password || '';
             if (!u || !p) return false;
             if (u.length > AUTH_USERNAME_MAX || p.length > AUTH_PASSWORD_MAX) return false;
+            if (!AUTH_USERNAME_RE.test(u)) return false;
             if (showRegRules) {
-                if (!AUTH_USERNAME_RE.test(u) || !AUTH_PASSWORD_RE.test(p)) return false;
-                if (!passwordMeetsMinimum(p)) return false;
+                if (!AUTH_PASSWORD_RE.test(p) || !passwordMeetsMinimum(p, u)) return false;
             }
             return true;
         }
-
-        const TRANSLATIONS = {
-            en: {
-                "title_login": "Sign In", "title_reg": "Sign Up",
-                "ph_login": "Username", "ph_pass": "Password", "ph_invite": "Invite Code",
-                "btn_continue": "Continue", "toggle_no_acc": "No account? <b>Create</b>", "toggle_has_acc": "Already have an account? <b>Sign In</b>",
-                "btn_processing": "PROCESSING...", "btn_success": "SUCCESS",
-                "btn_lockout": "LOCKED", "err_auth": "Authentication failed", "err_conn": "Connection to server failed",
-                "err_auth_chars": "Login up to 16 chars; password 8–128: letters, digit, A–Z or !@#",
-                "err_pwd_weak": "Password too weak — need letters, digit, and uppercase or symbol",
-                "lang_switch": "Language", "local_err": "ERROR: Local file execution. Server unavailable.",
-                "twofa_title": "Confirm sign-in", "twofa_hint": "Enter the 6-digit code shown on your other signed-in device, or approve the login there.",
-                "twofa_wait": "Waiting for approval on another device…", "twofa_bad": "Invalid code",
-                "twofa_denied": "Sign-in was denied for this account.",
-                "deny_notice_title": "Sign-in denied for this account",
-                "deny_notice_hint": "Only this account is blocked on this device. You can sign in with another account or register.",
-                "deny_countdown": "Try again with this account in {time}",
-                "remember_device": "Remember on this device"
-            },
-            ru: {
-                "title_login": "Вход в систему", "title_reg": "Регистрация",
-                "ph_login": "Логин", "ph_pass": "Пароль", "ph_invite": "Код приглашения",
-                "btn_continue": "Продолжить", "toggle_no_acc": "Нет аккаунта? <b>Создать</b>", "toggle_has_acc": "Уже есть аккаунт? <b>Войти</b>",
-                "btn_processing": "ОБРАБОТКА...", "btn_success": "УСПЕШНО",
-                "btn_lockout": "БЛОКИРОВКА", "err_auth": "Ошибка авторизации", "err_conn": "Ошибка соединения с сервером ZipZapper",
-                "err_auth_chars": "Логин до 16 символов; пароль 8–128: буквы, цифра, A–Z или !@#",
-                "err_pwd_weak": "Слабый пароль — нужны буквы, цифра и заглавная или спецсимвол",
-                "lang_switch": "Язык", "local_err": "ОШИБКА: Запуск из локального файла. Сервер недоступен.",
-                "twofa_title": "Подтвердите вход", "twofa_hint": "Введите 6-значный код с другого устройства, где вы уже вошли, или подтвердите вход там.",
-                "twofa_wait": "Ожидание подтверждения на другом устройстве…", "twofa_bad": "Неверный код",
-                "twofa_denied": "Вход в этот аккаунт отклонён.",
-                "deny_notice_title": "Вход в этот аккаунт отклонён",
-                "deny_notice_hint": "Заблокирован только этот аккаунт с этого устройства. Можно войти в другой аккаунт или зарегистрироваться.",
-                "deny_countdown": "Повторить вход в этот аккаунт через {time}",
-                "remember_device": "Запомнить на этом устройстве"
-            }
-        };
-        
-        const currentLang = localStorage.getItem('lang') || 'en';
-        const dict = TRANSLATIONS[currentLang] || TRANSLATIONS['en'];
-
-        const titleEl = document.getElementById('t');
-        const toggleEl = document.getElementById('m');
-        const cardEl = document.getElementById('card');
-        const btnEl = document.getElementById('s-btn');
 
         function setInviteFieldEnabled(on) {
             const wrap = document.getElementById('i-wrap');
             const inp = document.getElementById('i');
             if (!wrap || !inp) return;
-            wrap.classList.toggle('show', !!on);
-            wrap.setAttribute('aria-hidden', on ? 'false' : 'true');
-            inp.disabled = !on;
-            inp.tabIndex = on ? 0 : -1;
-            if (!on) inp.value = '';
+            const show = !!on && !noRegMode;
+            wrap.classList.toggle('show', show);
+            wrap.setAttribute('aria-hidden', show ? 'false' : 'true');
+            inp.disabled = !show;
+            inp.tabIndex = show ? 0 : -1;
+            if (!show) inp.value = '';
+        }
+
+        function applyAuthModeUi() {
+            const pwdGroup = document.getElementById('pwd-group');
+            const pwdInp = document.getElementById('p');
+            if (noRegMode) {
+                reg = false;
+                if (pwdGroup) pwdGroup.classList.add('hidden-element');
+                if (pwdInp) { pwdInp.disabled = true; pwdInp.value = ''; }
+                setInviteFieldEnabled(false);
+                if (toggleEl) toggleEl.classList.add('hidden-element');
+            } else {
+                if (pwdGroup) pwdGroup.classList.remove('hidden-element');
+                if (pwdInp) pwdInp.disabled = false;
+                if (toggleEl && !twofaChallengeId) toggleEl.classList.remove('hidden-element');
+                setInviteFieldEnabled(reg);
+            }
+            applyLanguage();
+            updatePasswordStrengthUi();
+        }
+
+        function getSavedTheme() {
+            const th = localStorage.getItem('theme') || 'dark';
+            return (th === 'light' || th === 'amoled') ? th : 'dark';
+        }
+
+        function applyThemeUi() {
+            const th = getSavedTheme();
+            document.documentElement.classList.toggle('light-mode', th === 'light');
+            document.documentElement.classList.toggle('amoled-mode', th === 'amoled');
+            const seg = document.getElementById('theme-seg');
+            if (seg) {
+                seg.setAttribute('data-theme', th);
+                seg.querySelectorAll('.theme-seg-btn').forEach(btn => {
+                    const active = btn.getAttribute('data-theme-val') === th;
+                    btn.classList.toggle('active', active);
+                    btn.setAttribute('aria-checked', active ? 'true' : 'false');
+                });
+            }
+        }
+
+        function applyLiteModeUi() {
+            const isLite = localStorage.getItem('lite_mode') === '1';
+            document.documentElement.classList.toggle('lite-mode', isLite);
+            document.getElementById('lite-btn')?.classList.toggle('is-active', isLite);
+        }
+
+        function setTheme(next) {
+            const val = (next === 'light' || next === 'amoled') ? next : 'dark';
+            localStorage.setItem('theme', val);
+            applyThemeUi();
+        }
+
+        function toggleTheme() {
+            const cur = getSavedTheme();
+            setTheme(cur === 'dark' ? 'amoled' : (cur === 'amoled' ? 'light' : 'dark'));
+        }
+
+        function toggleLiteMode() {
+            const nextLite = !document.documentElement.classList.contains('lite-mode');
+            localStorage.setItem('lite_mode', nextLite ? '1' : '0');
+            applyLiteModeUi();
         }
 
         function applyLanguage() {
-            titleEl.innerText = reg ? dict['title_reg'] : dict['title_login'];
+            document.documentElement.lang = currentLang === 'ru' ? 'ru' : 'en';
+            document.title = dict['page_title'];
+            if (twofaChallengeId) {
+                titleEl.innerText = dict['twofa_title'];
+                if (subEl) subEl.innerText = '';
+            } else if (noRegMode) {
+                titleEl.innerText = dict['title_hub'];
+                if (subEl) subEl.innerText = dict['hub_login_hint'];
+            } else {
+                titleEl.innerText = reg ? dict['title_reg'] : dict['title_login'];
+                if (subEl) subEl.innerText = '';
+            }
             document.getElementById('u').placeholder = dict['ph_login'];
             document.getElementById('p').placeholder = dict['ph_pass'];
             document.getElementById('i').placeholder = dict['ph_invite'];
-            btnEl.innerText = dict['btn_continue'];
+            if (!btnEl.disabled) {
+                btnEl.innerText = (!twofaChallengeId && noRegMode) ? dict['btn_enter'] : dict['btn_continue'];
+            }
             toggleEl.innerHTML = reg ? dict['toggle_has_acc'] : dict['toggle_no_acc'];
             const ls = document.getElementById('lang-switch-text');
             if (ls) ls.innerText = dict['lang_switch'];
+            const ts = document.getElementById('theme-switch-text');
+            if (ts) ts.innerText = dict['theme_' + getSavedTheme()] || dict['theme_switch'];
+            const lts = document.getElementById('lite-switch-text');
+            if (lts) lts.innerText = dict['lite_switch'];
             const rl = document.getElementById('remember-label');
             if (rl) rl.innerText = dict['remember_device'];
+            document.querySelectorAll('#lang-dropdown .lang-item[data-lang-code]').forEach(el => {
+                el.classList.toggle('active', el.getAttribute('data-lang-code') === currentLang);
+            });
         }
+
+        function postAuthRedirectUrl() {
+            const p = window.location.pathname || '/';
+            if (p && p !== '/' && !p.startsWith('/login') && !p.startsWith('/register')) return p;
+            return '/';
+        }
+
+        function clearStaleVaultSessionKeys() {
+            try {
+                sessionStorage.removeItem('zipzapper_file_key');
+                sessionStorage.removeItem('zipzapper_vault_fp');
+                sessionStorage.removeItem('zipzapper_legacy_file_key');
+                sessionStorage.removeItem('zipzapper_kdf_file_key');
+            } catch (e) {}
+        }
+
+        function syncAuthPolicyLive() {
+            if (twofaChallengeId || btnEl.disabled) return;
+            fetch('/api/auth/policy', { credentials: 'same-origin', cache: 'no-store' })
+                .then(r => r.ok ? r.json() : null)
+                .then(pol => {
+                    if (pol && typeof pol.no_registration === 'boolean' && pol.no_registration !== noRegMode) {
+                        noRegMode = pol.no_registration;
+                        applyAuthModeUi();
+                    }
+                })
+                .catch(() => {});
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
-            applyLanguage();
-            setInviteFieldEnabled(false);
+            applyThemeUi();
+            applyLiteModeUi();
+            applyAuthModeUi();
             document.getElementById('p').addEventListener('input', updatePasswordStrengthUi);
+            document.getElementById('u').addEventListener('input', updatePasswordStrengthUi);
+            ['u', 'p', 'i'].forEach(fid => {
+                document.getElementById(fid)?.addEventListener('input', clearAuthError);
+            });
+            syncAuthPolicyLive();
+            window.addEventListener('focus', syncAuthPolicyLive);
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) syncAuthPolicyLive();
+            });
+            setInterval(syncAuthPolicyLive, 4000);
         });
 
-        function showTwoFaStep(challengeId) {
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'theme') applyThemeUi();
+            if (e.key === 'lite_mode') applyLiteModeUi();
+            if (e.key === 'lang' && e.newValue && TRANSLATIONS[e.newValue]) {
+                currentLang = e.newValue;
+                dict = TRANSLATIONS[currentLang];
+                applyLanguage();
+                updatePasswordStrengthUi();
+            }
+        });
+
+        function showTwoFaStep(challengeOrRes) {
+            const isObj = challengeOrRes && typeof challengeOrRes === 'object';
+            const challengeId = isObj ? challengeOrRes.challenge_id : challengeOrRes;
+            const otherOnline = isObj && typeof challengeOrRes.other_online === 'boolean' ? challengeOrRes.other_online : true;
+            const offlineSec = isObj ? (Number(challengeOrRes.offline_unlock_sec || 0)) : 0;
             twofaChallengeId = challengeId;
             document.getElementById('login-fields').classList.add('hidden-step');
             document.getElementById('twofa-step').classList.add('active');
-            document.getElementById('m').style.display = 'none';
+            toggleEl.classList.add('hidden-element');
+            if (subEl) subEl.innerText = '';
             titleEl.innerText = dict['twofa_title'];
-            document.getElementById('twofa-hint').innerText = dict['twofa_hint'];
-            document.getElementById('twofa-wait').innerText = dict['twofa_wait'];
+            document.getElementById('twofa-hint').innerText = otherOnline ? dict['twofa_hint'] : (dict['twofa_hint_offline'] || dict['twofa_hint']);
+            document.getElementById('twofa-wait').innerText = (!otherOnline && offlineSec > 0 && dict['twofa_wait_offline'])
+                ? dict['twofa_wait_offline'].replace('{time}', formatRetryTime(offlineSec))
+                : dict['twofa_wait'];
             document.getElementById('twofa-code').focus();
             startTwoFaPoll();
         }
@@ -857,19 +1160,47 @@ input, textarea, select {
         function resetFromTwoFaDenied() {
             stopTwoFaPoll();
             twofaChallengeId = null;
-            pendingLoginCreds = null;
             document.getElementById('twofa-step').classList.remove('active');
             document.getElementById('login-fields').classList.remove('hidden-step');
             document.getElementById('twofa-code').value = '';
             document.getElementById('twofa-code').disabled = false;
             document.getElementById('twofa-wait').innerText = '';
-            toggleEl.style.display = '';
-            applyLanguage();
             btnEl.disabled = false;
-            btnEl.innerText = dict['btn_continue'];
             btnEl.style.background = '';
             btnEl.style.color = '';
             btnEl.style.border = '';
+            applyAuthModeUi();
+        }
+
+        function clearAuthError() {
+            const box = document.getElementById('auth-error');
+            if (!box) return;
+            box.classList.remove('show');
+            box.hidden = true;
+            box.textContent = '';
+        }
+
+        function resolveAuthErrorMsg(res) {
+            if (res && res.code && dict['err_code_' + res.code]) {
+                return dict['err_code_' + res.code];
+            }
+            return (res && res.msg) ? res.msg : dict['err_auth'];
+        }
+
+        function showTitleError(msg) {
+            triggerShake();
+            const text = msg || dict['err_auth'];
+            const box = document.getElementById('auth-error');
+            if (box) {
+                box.textContent = text;
+                box.hidden = false;
+                box.classList.add('show');
+            }
+            titleEl.style.color = 'var(--error)';
+            setTimeout(() => {
+                titleEl.style.color = '';
+                applyLanguage();
+            }, 1400);
         }
 
         function showIpLockout(sec, msg) {
@@ -888,7 +1219,6 @@ input, textarea, select {
                 if (sec <= 0) {
                     clearInterval(lockoutTimer);
                     btnEl.disabled = false;
-                    btnEl.innerText = dict['btn_continue'];
                     btnEl.style.background = '';
                     btnEl.style.color = '';
                     btnEl.style.border = '';
@@ -920,7 +1250,6 @@ input, textarea, select {
                 sec--;
                 if (sec <= 0) {
                     clearAuthNotice();
-                    document.getElementById('auth-notice-text').innerText = dict['deny_notice_hint'];
                 } else {
                     updateAuthNoticeCountdown(sec);
                 }
@@ -941,9 +1270,7 @@ input, textarea, select {
                         showAccountDenied(data.retry_after, dict['deny_notice_hint']);
                     } else if (data.status === 'expired') {
                         stopTwoFaPoll();
-                        triggerShake();
-                        titleEl.style.color = 'var(--error)';
-                        titleEl.innerText = dict['twofa_bad'];
+                        showTitleError(dict['twofa_bad']);
                     }
                 } catch (e) {}
             }, 2000);
@@ -956,7 +1283,6 @@ input, textarea, select {
                 triggerShake();
                 return;
             }
-            const btnEl = document.getElementById('s-btn');
             btnEl.disabled = true;
             const origText = btnEl.innerText;
             btnEl.innerText = dict['btn_processing'];
@@ -974,10 +1300,10 @@ input, textarea, select {
                 const res = await r.json();
                 if (r.ok && res.status === 'ok') {
                     stopTwoFaPoll();
-                    await storeKeysAfterAuth(pendingLoginCreds, res);
+                    clearStaleVaultSessionKeys();
                     btnEl.style.background = 'var(--success)';
                     btnEl.innerText = dict['btn_success'];
-                    setTimeout(() => { window.location.href = '/'; }, 300);
+                    setTimeout(() => { window.location.href = postAuthRedirectUrl(); }, 250);
                     return;
                 }
                 if (r.status === 202 && res.status === 'pending') return;
@@ -985,9 +1311,7 @@ input, textarea, select {
                     showAccountDenied(res.retry_after, dict['deny_notice_hint']);
                     return;
                 }
-                triggerShake();
-                titleEl.style.color = 'var(--error)';
-                titleEl.innerText = res.msg || dict['twofa_bad'];
+                showTitleError(res.msg || dict['twofa_bad']);
                 btnEl.disabled = false;
                 btnEl.innerText = origText;
             } catch (e) {
@@ -997,63 +1321,33 @@ input, textarea, select {
             }
         }
 
-        async function storeKeysAfterAuth(creds, res) {
-            if (!creds) return;
-            try {
-                const pw = creds.password, username = creds.username;
-                const enc = new TextEncoder().encode(pw);
-                const baseKey = await crypto.subtle.importKey('raw', enc, { name: 'PBKDF2' }, false, ['deriveBits', 'deriveKey']);
-                const salt = new TextEncoder().encode(username);
-                const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, baseKey, 256);
-                const raw = new Uint8Array(bits);
-                const b64 = btoa(String.fromCharCode(...raw));
-                sessionStorage.setItem('zipzapper_legacy_file_key', b64);
-                if (!res || !res.shared_vault) sessionStorage.setItem('zipzapper_file_key', b64);
-                const saltB64 = localStorage.getItem('zipzapper_master_salt') || localStorage.getItem('localdrive_master_salt');
-                if (saltB64) {
-                    const saltKdf = Uint8Array.from(atob(saltB64), c => c.charCodeAt(0));
-                    const mk = await crypto.subtle.deriveKey(
-                        { name: 'PBKDF2', salt: saltKdf, iterations: 600000, hash: 'SHA-256' },
-                        baseKey,
-                        { name: 'AES-GCM', length: 256 },
-                        false,
-                        ['encrypt', 'decrypt']
-                    );
-                    const rawKdf = new Uint8Array(await crypto.subtle.exportKey('raw', mk));
-                    sessionStorage.setItem('zipzapper_kdf_file_key', btoa(String.fromCharCode(...rawKdf)));
-                }
-                if (res && res.shared_vault) sessionStorage.removeItem('zipzapper_file_key');
-            } catch (e) { console.warn('Key storage failed', e); }
-        }
-
         function triggerShake() {
             cardEl.classList.remove('shake');
-            void cardEl.offsetWidth; 
+            void cardEl.offsetWidth;
             cardEl.classList.add('shake');
             setTimeout(() => cardEl.classList.remove('shake'), 500);
         }
 
         function swap() {
+            if (noRegMode) return;
             reg = !reg;
             clearAuthNotice();
-            
+            clearAuthError();
             titleEl.style.opacity = '0';
             toggleEl.style.opacity = '0';
-            
             setTimeout(() => {
-                titleEl.innerText = reg ? dict['title_reg'] : dict['title_login'];
-                toggleEl.innerHTML = reg ? dict['toggle_has_acc'] : dict['toggle_no_acc'];
+                applyLanguage();
                 titleEl.style.opacity = '1';
                 toggleEl.style.opacity = '1';
-            }, 200);
-
+            }, 160);
             setInviteFieldEnabled(reg);
             document.getElementById('u').focus();
             updatePasswordStrengthUi();
         }
-        
+
         async function send() {
             if (btnEl.disabled) return;
+            clearAuthError();
             if (twofaChallengeId) {
                 await finishTwoFa({});
                 return;
@@ -1067,102 +1361,91 @@ input, textarea, select {
             const usernameInput = document.getElementById('u');
             const passwordInput = document.getElementById('p');
             const inviteInput = document.getElementById('i');
+            const uname = (usernameInput.value || '').trim();
 
-            if (!usernameInput.value.trim() || !passwordInput.value) {
+            if (!uname) {
                 triggerShake();
+                usernameInput.focus();
                 return;
             }
 
-            if (reg && !validateAuthFields(usernameInput.value, passwordInput.value, true)) {
-                triggerShake();
-                titleEl.style.color = 'var(--error)';
-                const p = passwordInput.value;
-                const weakOnly = AUTH_PASSWORD_RE.test(p) && p.length >= AUTH_PASSWORD_MIN
-                    && !passwordMeetsMinimum(p);
-                titleEl.innerText = weakOnly ? dict['err_pwd_weak'] : dict['err_auth_chars'];
-                setTimeout(() => {
-                    titleEl.style.color = '';
-                    titleEl.innerText = reg ? dict['title_reg'] : dict['title_login'];
-                }, 2500);
+            if (uname.length > AUTH_USERNAME_MAX || !AUTH_USERNAME_RE.test(uname)) {
+                showTitleError(dict['err_username_chars']);
                 return;
             }
 
-            if (reg && !inviteInput.value.trim()) {
-                triggerShake();
-                return;
+            if (noRegMode) {
+                if (isReservedOrLookalike(uname)) {
+                    showTitleError(dict['err_username_reserved']);
+                    return;
+                }
+            } else {
+                if (!passwordInput.value) {
+                    triggerShake();
+                    passwordInput.focus();
+                    return;
+                }
+                if (reg) {
+                    if (isReservedOrLookalike(uname)) {
+                        showTitleError(dict['err_username_reserved']);
+                        return;
+                    }
+                    if (!validateAuthFields(uname, passwordInput.value, true)) {
+                        const p = passwordInput.value;
+                        const st = passwordStrengthLevel(p, uname);
+                        const msgMap = {
+                            username: dict['err_pwd_username'],
+                            common: dict['err_pwd_common'],
+                            seq: dict['err_pwd_seq'],
+                            need_mix: dict['err_pwd_weak'],
+                        };
+                        showTitleError(msgMap[st.reason] || dict['err_auth_chars']);
+                        return;
+                    }
+                    if (!inviteInput.value.trim()) {
+                        triggerShake();
+                        inviteInput.focus();
+                        return;
+                    }
+                }
             }
 
-            const d = { 
-                username: usernameInput.value.trim(), 
-                password: passwordInput.value 
-            };
-    
-            if (reg) {
-                d.invite = inviteInput.value.trim();
+            const d = { username: uname };
+            if (!noRegMode) {
+                d.password = passwordInput.value;
+                if (reg) d.invite = inviteInput.value.trim();
             }
-    
-            const targetUrl = reg ? '/register' : '/login';
-            
+
+            const targetUrl = (!noRegMode && reg) ? '/register' : '/login';
+
             btnEl.disabled = true;
             const origText = btnEl.innerText;
             btnEl.innerText = dict['btn_processing'];
-    
+
             try {
                 const r = await fetch(targetUrl, {
-            	    method: 'POST',
-            	    headers: {
+                    method: 'POST',
+                    headers: {
                         'Content-Type': 'application/json',
                         'X-CSRF-Token': CSRF_TOKEN
-            	    },
-            	    body: JSON.stringify(d)
+                    },
+                    body: JSON.stringify(d)
                 });
-        
+
                 const res = await r.json();
-            
+
                 if (res.status === '2fa_required' && res.challenge_id) {
-                    pendingLoginCreds = { username: d.username, password: d.password };
                     btnEl.disabled = false;
                     btnEl.innerText = origText;
-                    showTwoFaStep(res.challenge_id);
+                    showTwoFaStep(res);
                     return;
                 }
 
                 if (r.ok && res.status === 'ok') {
-                        btnEl.style.background = 'var(--success)';
-                        btnEl.innerText = dict['btn_success'];
-                        try {
-                            await (async function deriveAndStoreLegacyFileKey(pw, username) {
-                                if (!pw || !username) return;
-                                const enc = new TextEncoder().encode(pw);
-                                const baseKey = await crypto.subtle.importKey('raw', enc, { name: 'PBKDF2' }, false, ['deriveBits', 'deriveKey']);
-                                const salt = new TextEncoder().encode(username);
-                                const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, baseKey, 256);
-                                const raw = new Uint8Array(bits);
-                                const b64 = btoa(String.fromCharCode(...raw));
-                                sessionStorage.setItem('zipzapper_legacy_file_key', b64);
-                                if (!res.shared_vault) sessionStorage.setItem('zipzapper_file_key', b64);
-                                const saltB64 = localStorage.getItem('zipzapper_master_salt') || localStorage.getItem('localdrive_master_salt');
-                                if (saltB64) {
-                                    const saltKdf = Uint8Array.from(atob(saltB64), c => c.charCodeAt(0));
-                                    const mk = await crypto.subtle.deriveKey(
-                                        { name: 'PBKDF2', salt: saltKdf, iterations: 600000, hash: 'SHA-256' },
-                                        baseKey,
-                                        { name: 'AES-GCM', length: 256 },
-                                        false,
-                                        ['encrypt', 'decrypt']
-                                    );
-                                    const rawKdf = new Uint8Array(await crypto.subtle.exportKey('raw', mk));
-                                    sessionStorage.setItem('zipzapper_kdf_file_key', btoa(String.fromCharCode(...rawKdf)));
-                                }
-                            })(d.password, d.username);
-                            if (res.shared_vault) {
-                                sessionStorage.removeItem('zipzapper_file_key');
-                            }
-                        } catch (e) {
-                            console.warn('Key storage failed', e);
-                        }
-
-                        setTimeout(() => { window.location.href = "/"; }, 300);
+                    clearStaleVaultSessionKeys();
+                    btnEl.style.background = 'var(--success)';
+                    btnEl.innerText = dict['btn_success'];
+                    setTimeout(() => { window.location.href = postAuthRedirectUrl(); }, 250);
                 } else if (r.status === 429) {
                     let sec = res.retry_after || 300;
                     const m = res.msg ? res.msg.match(/через (\d+) сек/) : null;
@@ -1171,20 +1454,13 @@ input, textarea, select {
                 } else if (res.denied && res.retry_after) {
                     showAccountDenied(res.retry_after, dict['deny_notice_hint']);
                 } else {
-                    triggerShake();
-                    
-                    const oldHtml = titleEl.innerHTML;
-                    const oldColor = titleEl.style.color;
-                    titleEl.style.color = 'var(--error)';
-                    titleEl.innerText = res.msg || dict['err_auth'];
-                    
-                    setTimeout(() => {
-                        titleEl.style.color = oldColor;
-                        titleEl.innerHTML = oldHtml;
-                    }, 2500);
-
+                    if (res.auth_mode === 'password' && noRegMode) {
+                        noRegMode = false;
+                        applyAuthModeUi();
+                    }
+                    showTitleError(resolveAuthErrorMsg(res));
                     btnEl.disabled = false;
-                    btnEl.innerText = origText;
+                    btnEl.innerText = (!twofaChallengeId && noRegMode) ? dict['btn_enter'] : dict['btn_continue'];
                 }
             } catch (err) {
                 triggerShake();
@@ -1196,10 +1472,11 @@ input, textarea, select {
 
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
+                if (window.ZzUi && ZzUi.isOpen()) return;
+                if (e.target && e.target.closest('.login-utils-bar')) return;
                 send();
             }
         });
-        
 
         function togglePwd(inputId, btn) {
             const inp = document.getElementById(inputId);
@@ -1209,50 +1486,53 @@ input, textarea, select {
                 inp.type = 'text';
                 eyeOn.style.display = 'block';
                 eyeOff.style.display = 'none';
+                btn.setAttribute('aria-label', dict['pwd_hide']);
+                btn.setAttribute('title', dict['pwd_hide']);
             } else {
                 inp.type = 'password';
                 eyeOn.style.display = 'none';
                 eyeOff.style.display = 'block';
+                btn.setAttribute('aria-label', dict['pwd_show']);
+                btn.setAttribute('title', dict['pwd_show']);
             }
         }
-
 
         function toggleLangMenu(e) {
             e.preventDefault();
             e.stopPropagation();
             const dropdown = document.getElementById('lang-dropdown');
             const btn = document.getElementById('lang-menu-btn');
-            
             const rect = btn.getBoundingClientRect();
             const spaceBelow = window.innerHeight - rect.bottom;
-            
-
             if (spaceBelow < 120) dropdown.classList.add('drop-up');
             else dropdown.classList.remove('drop-up');
-            
             dropdown.classList.toggle('show');
         }
-        
+
         function setLang(lang, e) {
             if (e) { e.preventDefault(); e.stopPropagation(); }
-            localStorage.setItem('lang', lang);
-            location.reload();
+            currentLang = TRANSLATIONS[lang] ? lang : 'en';
+            localStorage.setItem('lang', currentLang);
+            dict = TRANSLATIONS[currentLang];
+            document.getElementById('lang-dropdown')?.classList.remove('show');
+            applyLanguage();
+            updatePasswordStrengthUi();
         }
-        
+
         document.addEventListener('click', (e) => {
-            const ld = document.getElementById('lang-dropdown'); 
-            if (ld && !e.target.closest('.theme-toggle-panel') && !e.target.closest('.lang-dropdown')) {
-                ld.classList.remove('show'); 
+            const ld = document.getElementById('lang-dropdown');
+            if (ld && !e.target.closest('#lang-menu-btn') && !e.target.closest('.lang-dropdown')) {
+                ld.classList.remove('show');
             }
         });
 
         (async function initLoginPinning() {
             try {
                 await ZipZapperPinning.resolvePinning({
-                    firstMsg: 'Trust this ZipZapper server?\n\nSHA-256 (key):\n',
+                    firstMsg: 'Trust this ZipZapper server?\n\nSHA-256 (cert):\n',
                     changeMsg: 'Server fingerprint changed.\n\nNew:\n',
                     onMismatch: (newFp, oldFp) => {
-                        ZzUi.toast('Certificate fingerprint changed! Possible MITM.\nOld: ' + ZipZapperPinning.formatFingerprint(oldFp) + '\nNew: ' + ZipZapperPinning.formatFingerprint(newFp), { type: 'error', ms: 6000 });
+                        ZzUi.toast('Certificate fingerprint changed!\nOld: ' + ZipZapperPinning.formatFingerprint(oldFp) + '\nNew: ' + ZipZapperPinning.formatFingerprint(newFp), { type: 'error', ms: 6000 });
                     }
                 });
             } catch (e) {}

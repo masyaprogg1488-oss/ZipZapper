@@ -1,7 +1,7 @@
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { app, BrowserWindow, ipcMain, dialog, session, shell } = require("electron");
-const { scan, ping } = require("./discovery");
+const { app, BrowserWindow, Menu, ipcMain, dialog, session, shell } = require("electron");
+const { scan } = require("./discovery");
 const { readStore, writeStore } = require("../shared/cert-store");
 
 const HUB_PORTS = [47821, 5000];
@@ -41,7 +41,13 @@ function getFingerprint(host) {
 }
 
 function fpSha256(cert) {
-  const pem = cert.data || "";
+  try {
+    if (cert && cert.data) {
+      const x509 = new crypto.X509Certificate(cert.data);
+      return crypto.createHash("sha256").update(x509.raw).digest("hex");
+    }
+  } catch {}
+  const pem = (cert && cert.data) || "";
   return crypto.createHash("sha256").update(pem).digest("hex");
 }
 
@@ -54,8 +60,9 @@ function isLocalUiSender(event) {
 }
 
 function isAllowedPrivateHost(host) {
-  if (host === "localhost" || host === "127.0.0.1") return true;
-  const parts = String(host).split(".").map((x) => Number.parseInt(x, 10));
+  const h = String(host || "").toLowerCase();
+  if (h === "localhost" || h === "127.0.0.1" || h === "::1") return true;
+  const parts = h.split(".").map((x) => Number.parseInt(x, 10));
   if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
   const [a, b] = parts;
   return (
@@ -63,6 +70,7 @@ function isAllowedPrivateHost(host) {
     (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 168) ||
     (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
     a === 26
   );
 }
@@ -91,14 +99,49 @@ function isAllowedNavigation(url) {
   }
 }
 
+function loadDiscoveryPage() {
+  currentTrustedHost = null;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.loadFile(path.join(__dirname, "../ui/loading.html"));
+  }
+}
+
+function setupMacMenu() {
+  if (process.platform !== "darwin") return;
+  const template = [
+    {
+      label: app.name,
+      submenu: [
+        { role: "about" },
+        { type: "separator" },
+        {
+          label: "Change Hub Server",
+          accelerator: "CmdOrCtrl+Shift+O",
+          click: () => loadDiscoveryPage()
+        },
+        { type: "separator" },
+        { role: "hide" },
+        { role: "hideOthers" },
+        { role: "unhide" },
+        { type: "separator" },
+        { role: "quit" }
+      ]
+    },
+    { role: "editMenu" },
+    { role: "viewMenu" },
+    { role: "windowMenu" }
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 430,
-    height: 840,
+    width: 1180,
+    height: 820,
     minWidth: 380,
-    minHeight: 720,
+    minHeight: 640,
     title: "ZipZapper Desktop",
-    backgroundColor: "#020305",
+    backgroundColor: "#000000",
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -108,8 +151,12 @@ function createWindow() {
     }
   });
 
-  mainWindow.removeMenu();
-  mainWindow.loadFile(path.join(__dirname, "../ui/loading.html"));
+  if (process.platform === "darwin") {
+    setupMacMenu();
+  } else {
+    mainWindow.removeMenu();
+  }
+  loadDiscoveryPage();
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
@@ -144,6 +191,11 @@ app.on("certificate-error", async (event, webContents, url, error, certificate, 
   const oldFp = getFingerprint(host);
 
   if (!oldFp) {
+    if (isAllowedPrivateHost(host)) {
+      setFingerprint(host, newFp);
+      callback(true);
+      return;
+    }
     const res = await dialog.showMessageBox(mainWindow, {
       type: "warning",
       buttons: ["Trust", "Cancel"],
@@ -153,8 +205,8 @@ app.on("certificate-error", async (event, webContents, url, error, certificate, 
       title: "Trust ZipZapper server?",
       message: `First TLS fingerprint for ${host}.`,
       detail:
-        `Fingerprint: ${newFp.match(/.{1,4}/g).join(" ").slice(0, 119)}...\n\n` +
-        "Only trust this if it matches the server shown on your PC."
+        `SHA-256: ${newFp.match(/.{1,4}/g).join(" ").slice(0, 119)}\n\n` +
+        "Only trust this if it matches your ZipZapper server."
     });
     if (res.response === 0) {
       setFingerprint(host, newFp);
@@ -180,7 +232,6 @@ app.on("certificate-error", async (event, webContents, url, error, certificate, 
     detail:
       `Stored: ${oldFp.slice(0, 24)}...\n` +
       `New:    ${newFp.slice(0, 24)}...\n\n` +
-      "This may happen when the server regenerates its self-signed certificate.\n" +
       "Trust the new fingerprint?"
   });
 
@@ -219,6 +270,7 @@ ipcMain.handle("zz:scan", async (event) => {
   if (!isLocalUiSender(event)) return;
   await doScan();
 });
+
 ipcMain.handle("zz:retry", async (event) => {
   if (!isLocalUiSender(event)) return;
   await doScan();
@@ -242,23 +294,23 @@ ipcMain.handle("zz:connect", async (event, url) => {
 
 ipcMain.handle("zz:connect-manual", async (event, ip) => {
   if (!isLocalUiSender(event)) return;
-  const clean = String(ip || "")
-    .trim()
-    .replace(/^https?:\/\//, "")
-    .replace(/:\d+$/, "")
-    .replace(/\/$/, "");
-  if (!clean) return;
-  navigateTo(`https://${clean}:${HUB_DEFAULT_PORT}`);
+  const raw = String(ip || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "");
+  if (!raw) return;
+  const portMatch = raw.match(/:(\d+)$/);
+  const port = portMatch ? Number.parseInt(portMatch[1], 10) : HUB_DEFAULT_PORT;
+  const cleanHost = raw.replace(/:\d+$/, "");
+  if (!cleanHost) return;
+  navigateTo(`https://${cleanHost}:${isAllowedHubPort(port) ? port : HUB_DEFAULT_PORT}`);
 });
 
 app.whenReady().then(async () => {
   createWindow();
   const s = session.defaultSession;
+  const allowedPerms = new Set(["media", "clipboard-read", "clipboard-sanitized-write", "notifications", "fullscreen"]);
   s.setPermissionRequestHandler((webContents, permission, callback) => {
-    const allowed = webContents === mainWindow?.webContents && ["media"].includes(permission);
+    const allowed = webContents === mainWindow?.webContents && allowedPerms.has(permission);
     callback(Boolean(allowed));
   });
-  await s.clearCache();
 });
 
 app.on("window-all-closed", () => {

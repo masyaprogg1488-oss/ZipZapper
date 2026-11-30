@@ -1,11 +1,14 @@
+import hashlib
 import ipaddress
 import os
+import platform
 import re
 import secrets
 import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -14,6 +17,8 @@ os.chdir(ROOT)
 DEFAULT_BIND_PORT = 47821
 
 DEFAULT_ENV = f"""REDIS_URL=redis://127.0.0.1:6379/0
+AUTH_MODE=login
+E2EE_REQUIRED=auto
 SESSION_COOKIE_SECURE=true
 FLASK_ENV=production
 LAN_MODE=1
@@ -24,13 +29,11 @@ PARALLEL_UPLOADS=8
 MOBILE_CHUNK_SIZE_MB=8
 MOBILE_PARALLEL_UPLOADS=2
 MAX_UPLOAD_SESSIONS_PER_USER=128
+MAX_GLOBAL_UPLOAD_CHUNKS_INFLIGHT=256
 MAX_SSE_PER_USER=20
 STREAM_BUFFER_SIZE=1048576
 SYNC_MIN_INTERVAL_SEC=0
-MAX_UPLOAD_SESSIONS_PER_USER=16
-MAX_GLOBAL_UPLOAD_CHUNKS_INFLIGHT=0
 STALE_PART_MAX_AGE_HOURS=48
-E2EE_REQUIRED=1
 """
 
 EXIT_FILE = os.path.join(ROOT, '.bootstrap.exit')
@@ -57,11 +60,30 @@ def is_windows():
     return os.name == 'nt'
 
 
+def is_macos():
+    return sys.platform == 'darwin'
+
+
+def _is_root():
+    if is_windows():
+        return False
+    geteuid = getattr(os, 'geteuid', None)
+    return bool(geteuid and geteuid() == 0)
+
+
 def run(cmd, **kwargs):
+    kwargs.setdefault('stdin', subprocess.DEVNULL)
     return subprocess.run(cmd, cwd=ROOT, **kwargs)
 
 
 REDIS_PORT_CANDIDATES = (6379, 16379, 6479, 7379)
+
+
+def _strip_quotes(val):
+    s = (val or '').strip()
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in ('"', "'"):
+        return s[1:-1]
+    return s
 
 
 def _docker_cmd():
@@ -74,6 +96,10 @@ def _docker_cmd():
             os.path.join(os.environ.get('ProgramW6432', ''), 'Docker', 'Docker', 'resources', 'bin', 'docker.exe'),
         ):
             if c and os.path.isfile(c):
+                return c
+    if is_macos():
+        for c in ('/usr/local/bin/docker', '/opt/homebrew/bin/docker', '/Applications/Docker.app/Contents/Resources/bin/docker'):
+            if os.path.isfile(c):
                 return c
     return None
 
@@ -100,10 +126,18 @@ def _redis_url_from_env():
     return os.environ.get('REDIS_URL', 'redis://127.0.0.1:6379/0')
 
 
-def _redis_port_from_url(url=None):
+def _redis_host_port_from_url(url=None):
     url = url or _redis_url_from_env()
-    m = re.search(r':(\d+)(?:/|$)', url)
-    return int(m.group(1)) if m else 6379
+    m = re.search(r'://(?:[^@/]*@)?([^:/]+)(?::(\d+))?', url)
+    if m:
+        host = m.group(1) or '127.0.0.1'
+        port = int(m.group(2)) if m.group(2) else 6379
+        return host, port
+    return '127.0.0.1', 6379
+
+
+def _redis_port_from_url(url=None):
+    return _redis_host_port_from_url(url)[1]
 
 
 WEAK_TURN_CREDS = frozenset({
@@ -134,7 +168,6 @@ def _patch_env_keys(updates, quiet=False):
 
 
 def ensure_webrtc_turn_creds(quiet=False):
-    """TURN user/password are separate from ZipZapper accounts — auto-randomize weak values."""
     load_dotenv_early()
     turn_url = (os.getenv('WEBRTC_TURN_URL') or '').strip()
     if not turn_url:
@@ -159,23 +192,7 @@ def ensure_webrtc_turn_creds(quiet=False):
 
 def _set_redis_url_port(port):
     url = f'redis://127.0.0.1:{port}/0'
-    path = os.path.join(ROOT, '.env')
-    lines = []
-    if os.path.exists(path):
-        with open(path, 'r', encoding='utf-8') as f:
-            lines = f.readlines()
-    out, found = [], False
-    for line in lines:
-        if line.strip().startswith('REDIS_URL='):
-            out.append(f'REDIS_URL={url}\n')
-            found = True
-        else:
-            out.append(line)
-    if not found:
-        out.append(f'REDIS_URL={url}\n')
-    with open(path, 'w', encoding='utf-8') as f:
-        f.writelines(out)
-    os.environ['REDIS_URL'] = url
+    _patch_env_keys({'REDIS_URL': url}, quiet=True)
     log(f'Redis URL set to {url}', quiet=True)
     return url
 
@@ -194,44 +211,174 @@ def redis_alive(url=None):
         url = _redis_url_from_env()
     try:
         from redis import Redis
-        Redis.from_url(url, socket_connect_timeout=2).ping()
+        Redis.from_url(url, socket_connect_timeout=1.5).ping()
         return True
+    except ImportError:
+        host, port = _redis_host_port_from_url(url)
+        try:
+            with socket.create_connection((host, port), timeout=1.5) as sock:
+                sock.sendall(b'*1\r\n$4\r\nPING\r\n')
+                reply = sock.recv(64)
+                return b'PONG' in reply or b'NOAUTH' in reply
+        except OSError:
+            return False
     except Exception:
         return False
+
+
+REQUIRED_ENV_DEFAULTS = (
+    ('REDIS_URL', 'redis://127.0.0.1:6379/0'),
+    ('AUTH_MODE', 'login'),
+    ('E2EE_REQUIRED', 'auto'),
+    ('SESSION_COOKIE_SECURE', 'true'),
+    ('FLASK_ENV', 'production'),
+    ('LAN_MODE', '1'),
+    ('BIND_ADDR', '0.0.0.0'),
+    ('BIND_PORT', str(DEFAULT_BIND_PORT)),
+)
 
 
 def ensure_env(quiet=False):
     path = os.path.join(ROOT, '.env')
     if os.path.exists(path):
-        log('.env exists', quiet)
+        existing_keys = set()
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                for line in f:
+                    s = line.strip()
+                    if s and not s.startswith('#') and '=' in s:
+                        existing_keys.add(s.split('=', 1)[0].strip())
+        except OSError:
+            existing_keys = set()
+        missing = {k: v for k, v in REQUIRED_ENV_DEFAULTS if k not in existing_keys}
+        if missing:
+            _patch_env_keys(missing, quiet=True)
+            log(f'.env updated with defaults ({", ".join(missing.keys())})', quiet)
+        else:
+            log('.env exists', quiet)
         return
     example = os.path.join(ROOT, '.env.example')
     if os.path.exists(example):
         with open(example, 'r', encoding='utf-8') as f:
             text = f.read()
         text = text.replace('redis://redis:6379', 'redis://127.0.0.1:6379')
-        if 'BIND_ADDR=' not in text:
-            text += f'\nBIND_ADDR=0.0.0.0\nBIND_PORT={DEFAULT_BIND_PORT}\n'
         with open(path, 'w', encoding='utf-8') as f:
             f.write(text)
     else:
         with open(path, 'w', encoding='utf-8') as f:
             f.write(DEFAULT_ENV)
+    missing_after = {}
+    with open(path, 'r', encoding='utf-8') as f:
+        present = {l.split('=', 1)[0].strip() for l in f if '=' in l and not l.strip().startswith('#')}
+    for k, v in REQUIRED_ENV_DEFAULTS:
+        if k not in present:
+            missing_after[k] = v
+    if missing_after:
+        _patch_env_keys(missing_after, quiet=True)
+    if not is_windows():
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
     log('.env created (LAN/VPN defaults)', quiet)
 
 
+def _deps_stamp_path(py_exe):
+    exe_dir = os.path.dirname(os.path.abspath(py_exe))
+    parent = os.path.dirname(exe_dir)
+    if os.path.basename(parent) == '.venv' or os.path.isfile(os.path.join(parent, 'pyvenv.cfg')):
+        return os.path.join(parent, '.deps_stamp')
+    return os.path.join(ROOT, '.bootstrap.deps')
+
+
+def _compute_reqs_signature(py_exe):
+    req_path = os.path.join(ROOT, 'requirements.txt')
+    raw = b''
+    if os.path.isfile(req_path):
+        with open(req_path, 'rb') as f:
+            raw = f.read()
+    h = hashlib.sha256()
+    h.update(raw)
+    h.update(os.path.abspath(py_exe).encode('utf-8'))
+    return h.hexdigest()
+
+
+def _core_imports_ok(py_exe):
+    probe = (
+        'import flask, werkzeug, cryptography, argon2, PIL, '
+        'itsdangerous, redis, flask_session, flask_limiter'
+    )
+    r = run([py_exe, '-c', probe], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return r.returncode == 0
+
+
+def _install_reqs_with_py(py_exe, kw):
+    stamp_file = _deps_stamp_path(py_exe)
+    sig = _compute_reqs_signature(py_exe)
+    if os.path.isfile(stamp_file):
+        try:
+            with open(stamp_file, 'r', encoding='utf-8') as f:
+                saved = f.read().strip()
+            if saved == sig and _core_imports_ok(py_exe):
+                return True
+        except OSError:
+            pass
+    r = run([py_exe, '-m', 'pip', 'install', '--disable-pip-version-check', '-q', '-r', 'requirements.txt'], **kw)
+    if r.returncode != 0 and is_termux():
+        run(
+            ['pkg', 'install', '-y', 'python-cryptography', 'python-pillow', 'libjpeg-turbo', 'libpng'],
+            check=False, **kw,
+        )
+        req_path = os.path.join(ROOT, 'requirements.txt')
+        if os.path.isfile(req_path):
+            with open(req_path, 'r', encoding='utf-8') as rf:
+                filtered = [
+                    ln for ln in rf.readlines()
+                    if ln.strip() and not ln.strip().lower().startswith('opencv-python')
+                ]
+            fd, tmp_req = tempfile.mkstemp(prefix='zz_termux_req_', suffix='.txt')
+            try:
+                with os.fdopen(fd, 'w', encoding='utf-8') as wf:
+                    wf.writelines(filtered)
+                r = run([py_exe, '-m', 'pip', 'install', '--disable-pip-version-check', '-q', '-r', tmp_req], **kw)
+            finally:
+                try:
+                    os.remove(tmp_req)
+                except OSError:
+                    pass
+    if r.returncode == 0 and _core_imports_ok(py_exe):
+        try:
+            with open(stamp_file, 'w', encoding='utf-8') as f:
+                f.write(sig)
+        except OSError:
+            pass
+        return True
+    return False
+
+
 def ensure_pip(quiet=False):
-    log('Installing Python dependencies...', quiet)
+    log('Checking Python dependencies...', quiet)
     kw = {}
     if quiet:
         kw['stdout'] = subprocess.DEVNULL
         kw['stderr'] = subprocess.DEVNULL
-    r = run([sys.executable, '-m', 'pip', 'install', '-q', '-r', 'requirements.txt'], **kw)
-    if r.returncode != 0:
-        log('WARN: pip install had errors', quiet)
-        return False
-    log('Python dependencies OK', quiet)
-    return True
+    if _install_reqs_with_py(sys.executable, kw):
+        log('Python dependencies OK', quiet)
+        return True
+
+    if not is_windows() and not is_termux() and sys.prefix == getattr(sys, 'base_prefix', sys.prefix):
+        venv_dir = os.path.join(ROOT, '.venv')
+        venv_py = os.path.join(venv_dir, 'bin', 'python')
+        if not os.path.isfile(venv_py):
+            log('System pip is externally managed (PEP 668); creating .venv...', quiet)
+            run([sys.executable, '-m', 'venv', venv_dir], **kw)
+        if os.path.isfile(venv_py) and _install_reqs_with_py(venv_py, kw):
+            launcher = 'python panel.py --autostart' if is_windows() else 'python3 panel.py --autostart'
+            log(f'Python dependencies OK (installed into .venv — run via {launcher} or .venv/bin/python)', quiet)
+            return True
+
+    log('ERROR: pip install failed — check Python/pip/venv installation', quiet)
+    return False
 
 
 def _docker_running():
@@ -294,52 +441,350 @@ def _start_redis_docker():
 
 
 def _start_redis_native():
-    if shutil.which('redis-server'):
-        run(['redis-server', '--daemonize', 'yes', '--port', '6379', '--bind', '127.0.0.1'],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    port = _redis_port_from_url()
+    redis_srv = shutil.which('redis-server')
+    if not redis_srv and is_macos():
+        for cand in ('/opt/homebrew/bin/redis-server', '/usr/local/bin/redis-server'):
+            if os.path.isfile(cand):
+                redis_srv = cand
+                break
+    if redis_srv:
+        run(
+            [redis_srv, '--daemonize', 'yes', '--port', str(port), '--bind', '127.0.0.1'],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
         time.sleep(0.5)
-        return redis_alive()
-    if is_termux():
-        run(['pkg', 'install', '-y', 'redis'], check=False)
-        run(['redis-server', '--daemonize', 'yes'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        time.sleep(0.5)
-        return redis_alive()
-    for svc in (['systemctl', 'start', 'redis-server'],
-                ['systemctl', 'start', 'redis'],
-                ['service', 'redis-server', 'start']):
-        if shutil.which(svc[0]):
-            run(svc, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            time.sleep(0.5)
+        if redis_alive():
+            return True
+    if is_macos():
+        brew = shutil.which('brew') or ('/opt/homebrew/bin/brew' if os.path.isfile('/opt/homebrew/bin/brew') else None) or ('/usr/local/bin/brew' if os.path.isfile('/usr/local/bin/brew') else None)
+        if brew:
+            run([brew, 'services', 'start', 'redis'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(0.6)
             if redis_alive():
                 return True
+    if is_termux():
+        run(['pkg', 'install', '-y', 'redis'], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        run(
+            ['redis-server', '--daemonize', 'yes', '--port', str(port), '--bind', '127.0.0.1'],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        time.sleep(0.5)
+        return redis_alive()
+    if not is_windows() and not is_macos():
+        prefix = []
+        if not _is_root():
+            if shutil.which('sudo'):
+                prefix = ['sudo', '-n']
+            else:
+                return False
+        for svc in (
+            ['systemctl', 'start', 'redis-server'],
+            ['systemctl', 'start', 'redis'],
+            ['service', 'redis-server', 'start'],
+        ):
+            if shutil.which(svc[0]):
+                run(prefix + svc, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                time.sleep(0.5)
+                if redis_alive():
+                    return True
     return False
 
 
-def ensure_redis(quiet=False, install=True):
+def cpu_arch_normalized():
+    raw = (os.environ.get('PROCESSOR_ARCHITEW6432') or os.environ.get('PROCESSOR_ARCHITECTURE') or platform.machine() or '').strip().lower()
+    if raw in ('arm64', 'aarch64', 'armv8l', 'armv8b'):
+        return 'arm64'
+    if raw in ('amd64', 'x86_64', 'x64'):
+        return 'amd64'
+    return raw or 'amd64'
+
+
+def get_system_memory_info():
+    total_b = 0
+    avail_b = 0
+    if is_windows():
+        try:
+            import ctypes
+
+            class _MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [
+                    ('dwLength', ctypes.c_ulong),
+                    ('dwMemoryLoad', ctypes.c_ulong),
+                    ('ullTotalPhys', ctypes.c_ulonglong),
+                    ('ullAvailPhys', ctypes.c_ulonglong),
+                    ('ullTotalPageFile', ctypes.c_ulonglong),
+                    ('ullAvailPageFile', ctypes.c_ulonglong),
+                    ('ullTotalVirtual', ctypes.c_ulonglong),
+                    ('ullAvailVirtual', ctypes.c_ulonglong),
+                    ('ullAvailExtendedVirtual', ctypes.c_ulonglong),
+                ]
+
+            stat = _MEMORYSTATUSEX()
+            stat.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+                total_b = int(stat.ullTotalPhys)
+                avail_b = int(stat.ullAvailPhys)
+        except Exception:
+            pass
+    elif os.path.isfile('/proc/meminfo'):
+        try:
+            mem_kb = {}
+            with open('/proc/meminfo', 'r', encoding='utf-8', errors='ignore') as fh:
+                for ln in fh:
+                    if ':' in ln:
+                        k, v = ln.split(':', 1)
+                        nums = v.strip().split()
+                        if nums and nums[0].isdigit():
+                            mem_kb[k.strip()] = int(nums[0]) * 1024
+            total_b = mem_kb.get('MemTotal', 0)
+            avail_b = mem_kb.get('MemAvailable') or (mem_kb.get('MemFree', 0) + mem_kb.get('Cached', 0))
+        except Exception:
+            pass
+    elif is_macos():
+        try:
+            r = subprocess.run(['sysctl', '-n', 'hw.memsize'], capture_output=True, text=True, timeout=2, stdin=subprocess.DEVNULL)
+            if r.returncode == 0 and r.stdout.strip().isdigit():
+                total_b = int(r.stdout.strip())
+                avail_b = int(total_b * 0.55)
+        except Exception:
+            pass
+    if total_b <= 0:
+        total_b = 4 * (1024 ** 3)
+    if avail_b <= 0:
+        avail_b = total_b // 2
+    return total_b, avail_b
+
+
+def get_cpu_brand():
+    if is_windows():
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'HARDWARE\DESCRIPTION\System\CentralProcessor\0') as k:
+                val, _ = winreg.QueryValueEx(k, 'ProcessorNameString')
+                if val and str(val).strip():
+                    return re.sub(r'\s+', ' ', str(val).strip())
+        except Exception:
+            pass
+    elif os.path.isfile('/proc/cpuinfo'):
+        try:
+            with open('/proc/cpuinfo', 'r', encoding='utf-8', errors='ignore') as fh:
+                for ln in fh:
+                    if ln.lower().startswith(('model name', 'hardware', 'processor')):
+                        parts = ln.split(':', 1)
+                        if len(parts) == 2 and parts[1].strip() and not parts[1].strip().isdigit():
+                            return re.sub(r'\s+', ' ', parts[1].strip())
+        except Exception:
+            pass
+    elif is_macos():
+        try:
+            r = subprocess.run(['sysctl', '-n', 'machdep.cpu.brand_string'], capture_output=True, text=True, timeout=2, stdin=subprocess.DEVNULL)
+            if r.returncode == 0 and r.stdout.strip():
+                return r.stdout.strip()
+        except Exception:
+            pass
+    return platform.processor() or cpu_arch_normalized()
+
+
+HW_PRESET_TABLE = {
+    'minimal_safe': {
+        'chunk_size_mb': 4,
+        'parallel_uploads': 1,
+        'mobile_chunk_size_mb': 4,
+        'mobile_parallel_uploads': 1,
+        'max_upload_sessions': 12,
+        'max_inflight_chunks': 8,
+        'stream_buffer_bytes': 256 * 1024,
+        'argon2_sem': 1,
+        'max_sse_per_user': 6,
+        'redis_pool_max': 24,
+    },
+    'mobile_low': {
+        'chunk_size_mb': 8,
+        'parallel_uploads': 2,
+        'mobile_chunk_size_mb': 4,
+        'mobile_parallel_uploads': 2,
+        'max_upload_sessions': 24,
+        'max_inflight_chunks': 20,
+        'stream_buffer_bytes': 512 * 1024,
+        'argon2_sem': 2,
+        'max_sse_per_user': 12,
+        'redis_pool_max': 48,
+    },
+    'standard': {
+        'chunk_size_mb': 32,
+        'parallel_uploads': 6,
+        'mobile_chunk_size_mb': 8,
+        'mobile_parallel_uploads': 2,
+        'max_upload_sessions': 96,
+        'max_inflight_chunks': 96,
+        'stream_buffer_bytes': 1024 * 1024,
+        'argon2_sem': 4,
+        'max_sse_per_user': 20,
+        'redis_pool_max': 96,
+    },
+    'high_perf': {
+        'chunk_size_mb': 32,
+        'parallel_uploads': 10,
+        'mobile_chunk_size_mb': 8,
+        'mobile_parallel_uploads': 3,
+        'max_upload_sessions': 160,
+        'max_inflight_chunks': 192,
+        'stream_buffer_bytes': 2 * 1024 * 1024,
+        'argon2_sem': 6,
+        'max_sse_per_user': 32,
+        'redis_pool_max': 160,
+    },
+    'enthusiast': {
+        'chunk_size_mb': 64,
+        'parallel_uploads': 12,
+        'mobile_chunk_size_mb': 12,
+        'mobile_parallel_uploads': 4,
+        'max_upload_sessions': 256,
+        'max_inflight_chunks': 320,
+        'stream_buffer_bytes': 4 * 1024 * 1024,
+        'argon2_sem': 10,
+        'max_sse_per_user': 48,
+        'redis_pool_max': 256,
+    },
+    'workstation': {
+        'chunk_size_mb': 96,
+        'parallel_uploads': 16,
+        'mobile_chunk_size_mb': 16,
+        'mobile_parallel_uploads': 4,
+        'max_upload_sessions': 384,
+        'max_inflight_chunks': 448,
+        'stream_buffer_bytes': 8 * 1024 * 1024,
+        'argon2_sem': 14,
+        'max_sse_per_user': 64,
+        'redis_pool_max': 384,
+    },
+    'extreme_server': {
+        'chunk_size_mb': 128,
+        'parallel_uploads': 24,
+        'mobile_chunk_size_mb': 16,
+        'mobile_parallel_uploads': 6,
+        'max_upload_sessions': 512,
+        'max_inflight_chunks': 640,
+        'stream_buffer_bytes': 16 * 1024 * 1024,
+        'argon2_sem': 20,
+        'max_sse_per_user': 96,
+        'redis_pool_max': 512,
+    },
+}
+
+
+def detect_hardware_profile(preset_override=None):
+    load_dotenv_early()
+    threads = max(1, int(os.cpu_count() or 4))
+    total_b, avail_b = get_system_memory_info()
+    total_gb = round(total_b / (1024 ** 3), 1)
+    avail_gb = round(avail_b / (1024 ** 3), 1)
+    cpu_name = get_cpu_brand()
+    cpu_low = str(cpu_name or '').lower()
+
+    raw_preset = str(preset_override if preset_override is not None else os.getenv('HW_PRESET', 'auto')).strip().lower()
+    ultra_weak_soc = any(tag in cpu_low for tag in ('helio g8', 'helio g7', 'helio g3', 'helio p', 'mt676', 'mt673', 'sc9863', 'ums9230', 'unisoc t60'))
+
+    if raw_preset in HW_PRESET_TABLE:
+        tier = raw_preset
+        preset_mode = raw_preset
+    else:
+        preset_mode = 'auto'
+        if ultra_weak_soc or total_gb < 3.2 or threads <= 2:
+            tier = 'minimal_safe'
+        elif is_termux() or total_gb < 5.5 or threads <= 4:
+            tier = 'mobile_low'
+        elif total_gb >= 90.0 and threads >= 28:
+            tier = 'extreme_server'
+        elif total_gb >= 46.0 and threads >= 20:
+            tier = 'workstation'
+        elif total_gb >= 24.0 and threads >= 12:
+            tier = 'enthusiast'
+        elif total_gb >= 14.0 and threads >= 8:
+            tier = 'high_perf'
+        else:
+            tier = 'standard'
+
+    cfg = dict(HW_PRESET_TABLE[tier])
+    return {
+        'tier': tier,
+        'preset_mode': preset_mode,
+        'cpu_name': cpu_name,
+        'cpu_threads': threads,
+        'total_ram_gb': total_gb,
+        'avail_ram_gb': avail_gb,
+        'total_ram_bytes': total_b,
+        **cfg,
+    }
+
+
+def get_docker_download_info():
+    arch = cpu_arch_normalized()
+    if is_termux():
+        return ('Android Termux (native pkg install redis)', 'https://wiki.termux.com/wiki/Package_Management')
+    if is_windows():
+        if arch == 'arm64':
+            return ('Windows 10/11 ARM64', 'https://desktop.docker.com/win/main/arm64/Docker%20Desktop%20installer.exe')
+        return ('Windows 10/11 x64 (AMD64/Intel)', 'https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20installer.exe')
+    if is_macos():
+        if arch == 'arm64':
+            return ('macOS Apple Silicon (M1/M2/M3/M4)', 'https://desktop.docker.com/mac/main/arm64/Docker.dmg')
+        return ('macOS Intel (x86_64)', 'https://desktop.docker.com/mac/main/amd64/Docker.dmg')
+    return (f'Linux ({arch})', 'https://docs.docker.com/engine/install/')
+
+
+def get_python_download_info():
+    arch = cpu_arch_normalized()
+    if is_windows():
+        if arch == 'arm64':
+            return ('Windows ARM64', 'https://www.python.org/ftp/python/3.12.8/python-3.12.8-arm64.exe')
+        return ('Windows x64', 'https://www.python.org/ftp/python/3.12.8/python-3.12.8-amd64.exe')
+    if is_macos():
+        return ('macOS Universal2 (Apple Silicon + Intel)', 'https://www.python.org/ftp/python/3.12.8/python-3.12.8-macos11.pkg')
+    return (f'Linux ({arch})', 'https://www.python.org/downloads/source/')
+
+
+def docker_redis_container_running():
+    exe = _docker_cmd()
+    if not exe or not _docker_running():
+        return False
+    r = run([exe, 'inspect', '-f', '{{.State.Running}}', 'zipzapper-redis'], capture_output=True, text=True)
+    return r.returncode == 0 and r.stdout.strip().lower() == 'true'
+
+
+def ensure_redis(quiet=False, install=False):
+    load_dotenv_early()
+    disable_docker = os.getenv('DISABLE_DOCKER_REDIS', '0').strip().lower() in ('1', 'true', 'yes')
+    if not disable_docker and _docker_running():
+        mapped = _redis_container_host_port()
+        if mapped:
+            cand_url = f'redis://127.0.0.1:{mapped}/0'
+            if redis_alive(cand_url):
+                cur_host, cur_port = _redis_host_port_from_url()
+                if cur_port != mapped and os.getenv('ZZ_CUSTOM_REDIS_URL') != '1':
+                    _set_redis_url_port(mapped)
+                log(f'Redis OK (attached to running Docker zipzapper-redis :{mapped})', quiet)
+                return True
+        if _start_redis_docker():
+            log('Redis OK (Docker zipzapper-redis started)', quiet)
+            return True
+
     if redis_alive():
         log('Redis already running', quiet)
         return True
-    log('Starting Redis...', quiet)
-    if _start_redis_docker() or _start_redis_native():
-        log('Redis OK', quiet)
+    use_docker = os.getenv('AUTO_DOCKER_REDIS', '0').strip().lower() in ('1', 'true', 'yes')
+    if _start_redis_native():
+        log('Redis OK (native)', quiet)
+        return True
+    if use_docker and not disable_docker and _start_redis_docker():
+        log('Redis OK (Docker)', quiet)
         return True
     if install and not is_windows() and not is_termux():
         if _run_installer_script(quiet) and (_start_redis_native() or redis_alive()):
             log('Redis OK', quiet)
             return True
-    log('ERROR: Could not start Redis', quiet)
-    if not quiet:
-        if is_windows():
-            if _docker_cmd():
-                log('Docker is installed but Redis did not start.')
-                log('Windows may reserve port 6379 — bootstrap tries 16379 automatically. Start Docker Desktop and rerun auto.bat.')
-            else:
-                log('Install Docker Desktop, start it, rerun.')
-                run(['cmd', '/c', 'start', '', 'https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe'])
-        elif is_termux():
-            log('Run: pkg install redis && redis-server --daemonize yes')
-        else:
-            log('Run: sudo apt install redis-server  OR  install Docker')
+    log('Using built-in local session storage (external Redis not required)', quiet)
     return False
 
 
@@ -367,7 +812,7 @@ def start_docker_desktop(quiet=False):
         return False
 
 
-def wait_for_docker(timeout=120, quiet=False):
+def wait_for_docker(timeout=45, quiet=False):
     deadline = time.time() + timeout
     announced = False
     while time.time() < deadline:
@@ -407,12 +852,13 @@ def _run_installer_script(quiet=False):
     sh = os.path.join(ROOT, 'scripts', 'install-unix.sh')
     if os.path.exists(sh) and shutil.which('bash'):
         log('Running background dependency installer (install-unix.sh)...', quiet)
-        run(['bash', sh], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        kw = {'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL} if quiet else {}
+        run(['bash', sh], **kw)
         return True
     return False
 
 
-def ensure_docker(quiet=False, install=True, wait=True):
+def ensure_docker(quiet=False, install=False, wait=True):
     if not is_windows():
         return True
     exe = _docker_cmd()
@@ -420,21 +866,18 @@ def ensure_docker(quiet=False, install=True, wait=True):
         if _docker_running():
             log('Docker OK', quiet)
             return True
-        if start_docker_desktop(quiet) and wait and wait_for_docker(150, quiet):
+        if start_docker_desktop(quiet) and wait and wait_for_docker(45, quiet):
             log('Docker engine ready', quiet)
             return True
         if _docker_running():
             return True
-        log('Docker is installed but the engine is not running — start Docker Desktop and rerun.', quiet)
+        log('Docker is installed but engine is not running.', quiet)
         return False
     if install and (winget_install_docker(quiet) or _run_installer_script(quiet)):
         if _docker_running():
             return True
-        if start_docker_desktop(quiet) and wait_for_docker(180, quiet):
+        if start_docker_desktop(quiet) and wait_for_docker(60, quiet):
             return True
-    log('Docker not found — opening installer page', quiet)
-    if not quiet:
-        run(['cmd', '/c', 'start', '', 'https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe'])
     return False
 
 
@@ -446,9 +889,14 @@ def try_firewall(quiet=False):
              'name=ZipZapper', 'dir=in', 'action=allow', 'protocol=TCP', f'localport={port}'],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         log('Firewall rule added (if admin)', quiet)
-    elif shutil.which('ufw'):
-        run(['ufw', 'allow', f'{port}/tcp'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        log('ufw allow attempted', quiet)
+    elif not is_windows() and not is_termux() and shutil.which('ufw'):
+        if _is_root():
+            run(['ufw', 'allow', f'{port}/tcp'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            log('ufw allow applied', quiet)
+        elif shutil.which('sudo'):
+            r = run(['sudo', '-n', 'ufw', 'allow', f'{port}/tcp'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if r.returncode == 0:
+                log('ufw allow applied via passwordless sudo', quiet)
 
 
 def load_dotenv_early():
@@ -460,7 +908,7 @@ def load_dotenv_early():
             line = line.strip()
             if line and not line.startswith('#') and '=' in line:
                 k, v = line.split('=', 1)
-                os.environ.setdefault(k.strip(), v.strip())
+                os.environ.setdefault(k.strip(), _strip_quotes(v))
 
 
 TRUSTED_NETS = (
@@ -475,9 +923,9 @@ TRUSTED_NETS = (
 BRAILLE_SPINNER = ('⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏')
 SPLASH_PHASES = (
     (0, 8, 'LOADING CORE'),
-    (8, 16, 'MOUNTING DISKS'),
-    (16, 24, 'STABILIZING FLOW'),
-    (24, 999, 'ENCRYPTING PATHS'),
+    (8, 16, 'CHECKING STORAGE'),
+    (16, 24, 'PREPARING CRYPTO'),
+    (24, 999, 'STARTING HUB'),
 )
 
 
@@ -556,7 +1004,7 @@ def gather_ip_names():
             out = subprocess.run(
                 ['powershell', '-NoProfile', '-Command',
                  "(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '169.254*' }).IPAddress"],
-                capture_output=True, text=True, timeout=8
+                capture_output=True, text=True, timeout=8, stdin=subprocess.DEVNULL,
             )
             if out.returncode == 0:
                 for line in out.stdout.splitlines():
@@ -564,20 +1012,58 @@ def gather_ip_names():
                     if line and re.match(r'^\d+\.\d+\.\d+\.\d+$', line):
                         names.add(line)
         else:
-            out = subprocess.run(['hostname', '-I'], capture_output=True, text=True, timeout=5)
-            if out.returncode == 0:
-                for part in out.stdout.split():
-                    if re.match(r'^\d+\.\d+\.\d+\.\d+$', part):
-                        names.add(part)
+            if shutil.which('ip'):
+                out = subprocess.run(
+                    ['ip', '-4', '-o', 'addr', 'show'],
+                    capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL,
+                )
+                if out.returncode == 0:
+                    for m in re.finditer(r'\binet\s+(\d+\.\d+\.\d+\.\d+)', out.stdout):
+                        ip_str = m.group(1)
+                        if not ip_str.startswith('169.254.'):
+                            names.add(ip_str)
+            if is_macos() and shutil.which('ipconfig'):
+                for iface in ('en0', 'en1', 'bridge100'):
+                    out = subprocess.run(
+                        ['ipconfig', 'getifaddr', iface],
+                        capture_output=True, text=True, timeout=3, stdin=subprocess.DEVNULL,
+                    )
+                    if out.returncode == 0:
+                        ip_str = out.stdout.strip()
+                        if re.match(r'^\d+\.\d+\.\d+\.\d+$', ip_str) and not ip_str.startswith('169.254.'):
+                            names.add(ip_str)
+            if not is_macos() and shutil.which('hostname'):
+                out = subprocess.run(
+                    ['hostname', '-I'],
+                    capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL,
+                )
+                if out.returncode == 0:
+                    for part in out.stdout.split():
+                        if re.match(r'^\d+\.\d+\.\d+\.\d+$', part) and not part.startswith('169.254.'):
+                            names.add(part)
+            if shutil.which('ifconfig'):
+                out = subprocess.run(
+                    ['ifconfig'],
+                    capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL,
+                )
+                if out.returncode == 0:
+                    for m in re.finditer(r'\binet(?:\s+addr:|\s+)(\d+\.\d+\.\d+\.\d+)', out.stdout):
+                        ip_str = m.group(1)
+                        if not ip_str.startswith('169.254.'):
+                            names.add(ip_str)
     except (OSError, subprocess.SubprocessError):
         pass
     try:
-        out = subprocess.run(['tailscale', 'ip', '-4'], capture_output=True, text=True, timeout=4)
-        if out.returncode == 0:
-            for line in out.stdout.splitlines():
-                line = line.strip()
-                if line:
-                    names.add(line)
+        if shutil.which('tailscale'):
+            out = subprocess.run(
+                ['tailscale', 'ip', '-4'],
+                capture_output=True, text=True, timeout=4, stdin=subprocess.DEVNULL,
+            )
+            if out.returncode == 0:
+                for line in out.stdout.splitlines():
+                    line = line.strip()
+                    if line and re.match(r'^\d+\.\d+\.\d+\.\d+$', line):
+                        names.add(line)
     except (OSError, subprocess.SubprocessError):
         pass
     return sorted(names, key=lambda x: (not _looks_like_ip(x), x))
@@ -590,53 +1076,6 @@ def zipzapper_scan_ports(primary=None):
         if leg not in ports:
             ports.append(leg)
     return ports
-
-
-def build_kubeconfig_text(port=None):
-    port = int(port or os.getenv('BIND_PORT', str(DEFAULT_BIND_PORT)))
-    scan_ports = zipzapper_scan_ports(port)
-    urls = build_access_urls(port)
-    lines = [
-        '# ZipZapper cluster config (auto-generated)',
-        'apiVersion: zipzapper/v1',
-        'kind: Config',
-        'preferences: {}',
-        'clusters:',
-        '  - name: zipzapper-hub',
-        '    cluster:',
-        f'      server: https://127.0.0.1:{port}',
-        f'      bind-port: {port}',
-        f'      scan-ports: [{", ".join(str(x) for x in scan_ports)}]',
-        '      engine: zipzapper-vault',
-        'contexts:',
-        '  - name: zipzapper-default',
-        '    context:',
-        '      cluster: zipzapper-hub',
-        '      namespace: default',
-        'current-context: zipzapper-default',
-        'users: []',
-        'zipzapper:',
-        f'  bind_port: {port}',
-        '  scan_ports:',
-    ]
-    for sp in scan_ports:
-        lines.append(f'    - {sp}')
-    lines.append('  urls:')
-    for cat in ('local', 'lan', 'tailscale', 'vpn', 'other'):
-        for url in urls.get(cat, []):
-            lines.append(f'    - {url}')
-    return '\n'.join(lines) + '\n'
-
-
-def write_kubeconfig(port=None, quiet=False):
-    path = os.path.join(ROOT, 'kubeconfig.yaml')
-    try:
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write(build_kubeconfig_text(port))
-        log(f'kubeconfig.yaml updated (port {int(port or os.getenv("BIND_PORT", str(DEFAULT_BIND_PORT)))})', quiet)
-    except OSError as exc:
-        log(f'kubeconfig.yaml write failed: {exc}', quiet)
-    return path
 
 
 def build_access_urls(port=None):
@@ -682,7 +1121,8 @@ def print_access_banner(port=None):
         print(f'  [{"OTHER":<14}] {url}')
     print('=' * 54)
     print('  LAN + Tailscale + Radmin VPN clients use relaxed LAN mode.')
-    print('  Share the matching link with people on the same network.')
+    if not is_windows() and not is_termux() and shutil.which('ufw'):
+        print(f'  [Linux UFW] If LAN devices cannot connect: sudo ufw allow {port}/tcp')
     print('=' * 54)
 
 
@@ -693,7 +1133,13 @@ def _splash_phase_label(tick):
     return SPLASH_PHASES[-1][2]
 
 
+def _is_tty():
+    return bool(getattr(sys.stdout, 'isatty', lambda: False)())
+
+
 def _splash_clear():
+    if not _is_tty():
+        return
     if os.name == 'nt':
         os.system('cls')
     else:
@@ -715,6 +1161,8 @@ def _splash_poll_done(path):
 
 
 def _splash_frame(tick, title, subtitle, phase, poll_file):
+    if not _is_tty():
+        return
     b = BRAILLE_SPINNER[tick % len(BRAILLE_SPINNER)]
     print('=' * 54)
     print(f'  {title}')
@@ -730,7 +1178,13 @@ def _splash_frame(tick, title, subtitle, phase, poll_file):
     print('=' * 54)
 
 
-def run_splash(title, subtitle, poll_file, min_frames=24):
+def run_splash(title, subtitle, poll_file, min_frames=16):
+    if not _is_tty():
+        while True:
+            done = _splash_poll_done(poll_file)
+            if done is not None:
+                return done
+            time.sleep(0.1)
     tick = 0
     while True:
         done = _splash_poll_done(poll_file)
@@ -749,11 +1203,9 @@ def print_urls():
 
 def run_infra(quiet=False):
     ensure_python(quiet)
-    if is_windows():
-        if not ensure_docker(quiet) and not redis_alive():
-            return 1
-    if not ensure_redis(quiet):
-        return 1
+    if is_windows() and not redis_alive() and os.getenv('AUTO_DOCKER_REDIS', '0').strip().lower() in ('1', 'true', 'yes'):
+        ensure_docker(quiet, install=False, wait=True)
+    ensure_redis(quiet, install=False)
     return 0
 
 
@@ -766,16 +1218,13 @@ def run_autostart(quiet=True):
     ensure_python(quiet)
     ensure_env(quiet)
     load_dotenv_early()
-    if is_windows():
-        if not ensure_docker(quiet, install=True, wait=True) and not redis_alive():
-            log('Docker unavailable — cannot provide Redis on Windows', quiet)
-            return 1
-    if not ensure_redis(quiet, install=True):
+    if not ensure_pip(quiet):
         return 1
-    ensure_pip(quiet)
+    if is_windows() and not redis_alive() and os.getenv('AUTO_DOCKER_REDIS', '0').strip().lower() in ('1', 'true', 'yes'):
+        ensure_docker(quiet, install=False, wait=True)
+    ensure_redis(quiet, install=False)
     try_firewall(quiet)
     ensure_webrtc_turn_creds(quiet)
-    write_kubeconfig(quiet=quiet)
     log('All systems ready', quiet)
     return 0
 
@@ -788,7 +1237,8 @@ def run_prepare(quiet=False):
             pass
     ensure_env(quiet)
     load_dotenv_early()
-    ensure_pip(quiet)
+    if not ensure_pip(quiet):
+        return 1
     try_firewall(quiet)
     return 0
 
@@ -809,8 +1259,8 @@ def write_exit(code):
 def main():
     import argparse
     ap = argparse.ArgumentParser(description='ZipZapper zero-click setup')
-    ap.add_argument('--infra', action='store_true', help='Docker + Redis only (sync)')
-    ap.add_argument('--autostart', action='store_true', help='Full background chain: Docker autostart + Redis + env + pip + firewall')
+    ap.add_argument('--infra', action='store_true', help='Docker + Redis check (sync)')
+    ap.add_argument('--autostart', action='store_true', help='Full background chain: env + pip + Redis + firewall')
     ap.add_argument('--wait-docker', action='store_true', help='Start Docker Desktop and wait until the engine is ready')
     ap.add_argument('--prepare', action='store_true', help='.env + pip + firewall (background-safe)')
     ap.add_argument('--env', action='store_true')
@@ -822,18 +1272,19 @@ def main():
     ap.add_argument('--quiet', action='store_true', help='Log to .bootstrap.log only')
     ap.add_argument('--splash', action='store_true', help='Braille terminal loader')
     ap.add_argument('--poll', default='.bootstrap.exit')
-    ap.add_argument('--min-frames', type=int, default=20)
+    ap.add_argument('--min-frames', type=int, default=16)
     ap.add_argument('--once', type=int, default=0)
-    ap.add_argument('--title', default='INITIALIZING QUANTUM STORAGE INTERFACE')
+    ap.add_argument('--title', default='ZIPZAPPER LOCAL ENCRYPTED HUB')
     ap.add_argument('--subtitle', default='ZipZapper bootstrap')
     args = ap.parse_args()
 
     if args.splash:
         if args.once:
-            for tick in range(args.once):
-                _splash_clear()
-                _splash_frame(tick, args.title, args.subtitle, _splash_phase_label(tick), None)
-                time.sleep(0.08)
+            if _is_tty():
+                for tick in range(args.once):
+                    _splash_clear()
+                    _splash_frame(tick, args.title, args.subtitle, _splash_phase_label(tick), None)
+                    time.sleep(0.08)
             return 0
         code = run_splash(args.title, args.subtitle, args.poll, args.min_frames)
         return max(0, min(code, 255))
@@ -875,8 +1326,8 @@ def main():
         if args.firewall or args.all or args.prepare:
             try_firewall(q)
     if args.all or args.redis:
-        if not args.infra and not ensure_redis(q):
-            code = 1
+        if not args.infra:
+            ensure_redis(q)
     if (args.all or args.urls) and not q:
         print_urls()
     if q:

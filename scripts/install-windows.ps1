@@ -5,7 +5,6 @@ $Root = Split-Path -Parent $PSScriptRoot
 $Log = Join-Path $Root '.bootstrap.log'
 
 
-
 function Write-Log($msg) {
 
     $line = "[install-windows] $msg"
@@ -15,7 +14,6 @@ function Write-Log($msg) {
     Write-Host $line
 
 }
-
 
 
 function Test-PortFree([int]$Port) {
@@ -39,7 +37,6 @@ function Test-PortFree([int]$Port) {
 }
 
 
-
 function Pick-RedisPort {
 
     foreach ($p in @(6379, 16379, 6479, 7379)) {
@@ -51,7 +48,6 @@ function Pick-RedisPort {
     return 16379
 
 }
-
 
 
 function Update-RedisUrl([int]$Port) {
@@ -93,7 +89,6 @@ function Update-RedisUrl([int]$Port) {
 }
 
 
-
 function Test-DockerEngine {
 
     docker info *> $null
@@ -101,7 +96,6 @@ function Test-DockerEngine {
     return ($LASTEXITCODE -eq 0)
 
 }
-
 
 
 function Find-DockerDesktop {
@@ -121,7 +115,6 @@ function Find-DockerDesktop {
     return $null
 
 }
-
 
 
 function Find-DockerCli {
@@ -145,9 +138,7 @@ function Find-DockerCli {
 }
 
 
-
 Write-Log 'Checking dependencies...'
-
 
 
 $dockerCli = Find-DockerCli
@@ -155,7 +146,6 @@ $dockerCli = Find-DockerCli
 $hasDocker = [bool]$dockerCli
 
 $hasWinget = (Get-Command winget -ErrorAction SilentlyContinue) -ne $null
-
 
 
 if (-not $hasDocker) {
@@ -181,7 +171,6 @@ if (-not $hasDocker) {
 }
 
 
-
 if ($hasDocker -and -not (Test-DockerEngine)) {
 
     $exe = Find-DockerDesktop
@@ -205,7 +194,6 @@ if ($hasDocker -and -not (Test-DockerEngine)) {
     }
 
 }
-
 
 
 if (Test-DockerEngine) {
@@ -247,7 +235,6 @@ if (Test-DockerEngine) {
 }
 
 
-
 if ($hasDocker) {
 
     Write-Log 'Docker is installed but engine not ready. Start Docker Desktop manually, then relaunch.'
@@ -257,8 +244,6 @@ if ($hasDocker) {
 }
 
 
-
 Write-Log 'Docker not installed.'
 
 exit 1
-

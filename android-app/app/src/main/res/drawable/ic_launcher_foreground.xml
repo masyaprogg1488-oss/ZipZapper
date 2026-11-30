@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Lightning bolt — matches the web app favicon -->
+
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Outer glow circle -->
+
     <path
         android:fillColor="#1a3b82f6"
         android:pathData="M54,18 a36,36 0 1,0 0,72 a36,36 0 1,0 0,-72z" />
 
-    <!-- Lightning bolt -->
+
     <path
         android:fillColor="#3b82f6"
         android:pathData="M60,24 L40,57 L53,57 L48,84 L72,48 L59,48 Z" />

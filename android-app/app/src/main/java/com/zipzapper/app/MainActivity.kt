@@ -1,9 +1,7 @@
 @file:Suppress("SpellCheckingInspection")
 
 
-
 package com.zipzapper.app
-
 
 
 import android.Manifest
@@ -56,9 +54,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 
-
 class MainActivity : AppCompatActivity() {
-
 
 
     private lateinit var webView: WebView
@@ -68,7 +64,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var voiceRecordHelper: VoiceRecordHelper
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-
 
 
     private var showingLoadingPage = true
@@ -83,11 +78,9 @@ class MainActivity : AppCompatActivity() {
     private var connectFailureHandled = false
 
 
-
     private var scanJob: Job? = null
 
     private var connectTimeoutJob: Job? = null
-
 
 
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
@@ -97,13 +90,11 @@ class MainActivity : AppCompatActivity() {
     private var pendingMicRequestTimeout: Job? = null
 
 
-
     private val bootPermLauncher = registerForActivityResult(
 
         ActivityResultContracts.RequestMultiplePermissions()
 
-    ) { /* optional startup batch */ }
-
+    ) {  }
 
 
     private val webPermLauncher = registerForActivityResult(
@@ -135,7 +126,6 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
     private val micPrepLauncher = registerForActivityResult(
 
         ActivityResultContracts.RequestPermission()
@@ -165,7 +155,6 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
     private val filePickerLauncher = registerForActivityResult(
 
         ActivityResultContracts.GetMultipleContents()
@@ -179,7 +168,6 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
     @SuppressLint("SetJavaScriptEnabled")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -189,13 +177,11 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
 
-
         certManager = CertManager(this)
 
         voiceRecordHelper = VoiceRecordHelper(this)
 
         webView = findViewById(R.id.webview)
-
 
 
         setupWebView()
@@ -205,7 +191,6 @@ class MainActivity : AppCompatActivity() {
         enterDiscoveryMode()
 
     }
-
 
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -233,9 +218,7 @@ class MainActivity : AppCompatActivity() {
         }
 
 
-
         webView.addJavascriptInterface(NativeBridge(), "ZZNative")
-
 
 
         webView.webViewClient = ZZWebViewClient(
@@ -325,7 +308,6 @@ class MainActivity : AppCompatActivity() {
         )
 
 
-
         webView.webChromeClient = object : WebChromeClient() {
 
             override fun onPermissionRequest(request: PermissionRequest) {
@@ -333,7 +315,6 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread { handleWebPermissionRequest(request) }
 
             }
-
 
 
             override fun onPermissionRequestCanceled(request: PermissionRequest) {
@@ -353,7 +334,6 @@ class MainActivity : AppCompatActivity() {
                 notifyWebMicPermission(false)
 
             }
-
 
 
             override fun onShowFileChooser(
@@ -381,7 +361,6 @@ class MainActivity : AppCompatActivity() {
         }
 
 
-
         webView.setDownloadListener { url, _, contentDisposition, mimeType, _ ->
 
             handleWebDownload(url, contentDisposition, mimeType)
@@ -389,7 +368,6 @@ class MainActivity : AppCompatActivity() {
         }
 
     }
-
 
 
     private fun enterDiscoveryMode() {
@@ -420,13 +398,11 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
     fun returnToDiscovery() {
 
         runOnUiThread { enterDiscoveryMode() }
 
     }
-
 
 
     private fun onPageReady() {
@@ -450,7 +426,6 @@ class MainActivity : AppCompatActivity() {
         }
 
     }
-
 
 
     private fun startScan() {
@@ -508,7 +483,6 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
     fun connectTo(url: String) {
 
         val safeUrl = normalizeAllowedServerUrl(url) ?: run {
@@ -538,7 +512,6 @@ class MainActivity : AppCompatActivity() {
         }
 
     }
-
 
 
     private fun beginServerLoad(safeUrl: String, host: String) {
@@ -574,7 +547,6 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl(safeUrl)
 
     }
-
 
 
     private fun handlePageFinished(url: String?) {
@@ -639,7 +611,6 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
     private fun handleConnectFailure(message: String) {
 
         if (showingLoadingPage || connectFailureHandled) return
@@ -680,7 +651,6 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
     private fun promptMicPermissionAfterConnect() {
 
         if (ContextCompat.checkSelfPermission(
@@ -700,7 +670,6 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
     private fun sendJs(code: String) {
 
         webView.evaluateJavascript("try{$code}catch(e){console.warn(e)}", null)
@@ -708,13 +677,11 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
     private fun notifyWebMicPermission(granted: Boolean) {
 
         sendJs("window.__zzOnMicPermResult&&window.__zzOnMicPermResult(${if (granted) "true" else "false"})")
 
     }
-
 
 
     private fun openAppSettings() {
@@ -732,7 +699,6 @@ class MainActivity : AppCompatActivity() {
         )
 
     }
-
 
 
     private fun showMediaPermissionRationale(grants: Map<String, Boolean>) {
@@ -768,7 +734,6 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
     private fun siteSessionCookie(): String? {
 
         val host = allowedServerHost ?: return null
@@ -779,7 +744,6 @@ class MainActivity : AppCompatActivity() {
             ?: CookieManager.getInstance().getCookie("https://$host:$port")
 
     }
-
 
 
     private fun handleWebDownload(url: String?, contentDisposition: String?, mimeType: String?) {
@@ -849,7 +813,6 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
     private fun guessDownloadFilename(
 
         contentDisposition: String?,
@@ -891,9 +854,6 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
-    /** Called from loading.html via ZZBridge (JavascriptInterface — invisible to static analysis). */
-
     @Suppress("unused")
 
     inner class JsBridge {
@@ -909,7 +869,6 @@ class MainActivity : AppCompatActivity() {
         }
 
 
-
         @JavascriptInterface fun scan() {
 
             if (!showingLoadingPage) return
@@ -917,7 +876,6 @@ class MainActivity : AppCompatActivity() {
             scope.launch(Dispatchers.Main) { startScan() }
 
         }
-
 
 
         @JavascriptInterface fun connect(url: String) {
@@ -929,7 +887,6 @@ class MainActivity : AppCompatActivity() {
         }
 
 
-
         @JavascriptInterface fun connectManual(ip: String) {
 
             if (!showingLoadingPage) return
@@ -937,7 +894,6 @@ class MainActivity : AppCompatActivity() {
             scope.launch(Dispatchers.Main) { connectTo("https://${ip.trim()}:${HubPorts.DEFAULT}") }
 
         }
-
 
 
         @JavascriptInterface fun retry() {
@@ -951,7 +907,6 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
     private fun isHubBridgeActive(): Boolean = !showingLoadingPage
 
     private fun isTrustedWebOrigin(originHost: String?): Boolean {
@@ -961,9 +916,6 @@ class MainActivity : AppCompatActivity() {
         return isAllowedLocalHost(originHost)
     }
 
-
-
-    /** Called from server pages via ZZNative (JavascriptInterface — invisible to static analysis). */
 
     @Suppress("unused")
 
@@ -978,7 +930,6 @@ class MainActivity : AppCompatActivity() {
         }
 
 
-
         @JavascriptInterface fun openAppSettings() {
 
             if (!isHubBridgeActive()) return
@@ -986,7 +937,6 @@ class MainActivity : AppCompatActivity() {
             scope.launch(Dispatchers.Main) { openAppSettings() }
 
         }
-
 
 
         @JavascriptInterface fun requestMicPermission() {
@@ -1016,7 +966,6 @@ class MainActivity : AppCompatActivity() {
         }
 
 
-
         @JavascriptInterface fun isMicGranted(): Boolean {
 
             if (!isHubBridgeActive()) return false
@@ -1028,7 +977,6 @@ class MainActivity : AppCompatActivity() {
             ) == PackageManager.PERMISSION_GRANTED
 
         }
-
 
 
         @JavascriptInterface fun downloadUrl(url: String, fileName: String?) {
@@ -1044,7 +992,6 @@ class MainActivity : AppCompatActivity() {
         }
 
 
-
         @JavascriptInterface fun showToast(message: String) {
 
             if (!isHubBridgeActive()) return
@@ -1056,7 +1003,6 @@ class MainActivity : AppCompatActivity() {
             }
 
         }
-
 
 
         @JavascriptInterface fun androidStartVoiceRecord(): String {
@@ -1084,7 +1030,6 @@ class MainActivity : AppCompatActivity() {
             }
 
         }
-
 
 
         @JavascriptInterface fun androidStopVoiceRecord(): String {
@@ -1158,7 +1103,6 @@ class MainActivity : AppCompatActivity() {
         }
 
 
-
         @JavascriptInterface fun androidCancelVoiceRecord(): String {
 
             if (!isHubBridgeActive()) return "denied"
@@ -1176,7 +1120,6 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
     private fun installBridgeForLoadingPage() {
 
         if (!bridgeInstalled) {
@@ -1188,7 +1131,6 @@ class MainActivity : AppCompatActivity() {
         }
 
     }
-
 
 
     private fun normalizeAllowedServerUrl(raw: String): String? {
@@ -1208,7 +1150,6 @@ class MainActivity : AppCompatActivity() {
         return "https://$host:$port/"
 
     }
-
 
 
     private fun isAllowedLocalHost(host: String): Boolean {
@@ -1234,7 +1175,6 @@ class MainActivity : AppCompatActivity() {
             a == 26
 
     }
-
 
 
     private fun runOnUiSync(block: () -> String): String {
@@ -1268,7 +1208,6 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
     private fun grantWebPermissionRequest(request: PermissionRequest) {
 
         val allowed = request.resources.filter {
@@ -1298,7 +1237,6 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
     private fun handleWebPermissionRequest(request: PermissionRequest) {
 
         if (showingLoadingPage) {
@@ -1312,11 +1250,9 @@ class MainActivity : AppCompatActivity() {
         }
 
 
-
         val needsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
 
         val needsVideo = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
-
 
 
         val needed = mutableListOf<String>()
@@ -1342,7 +1278,6 @@ class MainActivity : AppCompatActivity() {
         }
 
 
-
         if (needed.isNotEmpty()) {
 
             notifyWebMicPermission(false)
@@ -1355,7 +1290,7 @@ class MainActivity : AppCompatActivity() {
 
                 pendingMicRequestTimeout = scope.launch {
 
-                    delay(4.seconds)
+                    delay(30.seconds)
 
                     pendingWebPermissionRequest?.let { req ->
 
@@ -1373,8 +1308,6 @@ class MainActivity : AppCompatActivity() {
 
             } else {
 
-                request.deny()
-
                 pendingWebPermissionRequest = request
 
                 webPermLauncher.launch(needed.toTypedArray())
@@ -1386,11 +1319,9 @@ class MainActivity : AppCompatActivity() {
         }
 
 
-
         grantWebPermissionRequest(request)
 
     }
-
 
 
     private fun requestRuntimePermissions() {
@@ -1426,7 +1357,6 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-
     @Deprecated("Deprecated in Java")
 
     override fun onBackPressed() {
@@ -1437,6 +1367,8 @@ class MainActivity : AppCompatActivity() {
 
             showingLoadingPage && url.contains("loading.html") -> super.onBackPressed()
 
+            !showingLoadingPage && webView.canGoBack() -> webView.goBack()
+
             !showingLoadingPage -> returnToDiscovery()
 
             else -> super.onBackPressed()
@@ -1444,7 +1376,6 @@ class MainActivity : AppCompatActivity() {
         }
 
     }
-
 
 
     override fun onDestroy() {
@@ -1458,4 +1389,3 @@ class MainActivity : AppCompatActivity() {
     }
 
 }
-

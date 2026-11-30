@@ -7,22 +7,32 @@ if (Test-Path $Stage) { Remove-Item -Recurse -Force $Stage }
 New-Item -ItemType Directory -Force -Path $Stage | Out-Null
 
 $files = @(
-    'app.py', 'bootstrap.py', 'requirements.txt', 'README.md', '.env.example', '.gitignore',
-    'auto.bat', 'auto.sh', 'auto-termux.sh'
+    'app.py', 'bootstrap.py', 'panel.py', 'requirements.txt', 'README.md', 'README.ru.md',
+    '.env.example', '.gitignore', '.gitattributes'
 )
 foreach ($f in $files) {
-    Copy-Item (Join-Path $Root $f) (Join-Path $Stage $f)
+    $src = Join-Path $Root $f
+    if (Test-Path $src) {
+        Copy-Item $src (Join-Path $Stage $f)
+    }
 }
 foreach ($d in @('scripts', 'templates', 'docs', 'mobile')) {
-    Copy-Item -Recurse (Join-Path $Root $d) (Join-Path $Stage $d)
+    $srcDir = Join-Path $Root $d
+    if (Test-Path $srcDir) {
+        Copy-Item -Recurse $srcDir (Join-Path $Stage $d)
+    }
 }
 
-robocopy (Join-Path $Root 'android-app') (Join-Path $Stage 'android-app') /E /XD '.gradle' '.idea' 'build' /XF 'local.properties' | Out-Null
-if ($LASTEXITCODE -ge 8) { throw "robocopy android-app failed with exit code $LASTEXITCODE" }
-robocopy (Join-Path $Root 'desktop-webview-app') (Join-Path $Stage 'desktop-webview-app') /E /XD 'node_modules' 'dist' 'out' 'build' | Out-Null
-if ($LASTEXITCODE -ge 8) { throw "robocopy desktop-webview-app failed with exit code $LASTEXITCODE" }
+if (Test-Path (Join-Path $Root 'android-app')) {
+    robocopy (Join-Path $Root 'android-app') (Join-Path $Stage 'android-app') /E /XD '.gradle' '.idea' 'build' /XF 'local.properties' | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "robocopy android-app failed with exit code $LASTEXITCODE" }
+}
+if (Test-Path (Join-Path $Root 'desktop-webview-app')) {
+    robocopy (Join-Path $Root 'desktop-webview-app') (Join-Path $Stage 'desktop-webview-app') /E /XD 'node_modules' 'dist' 'out' 'build' | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "robocopy desktop-webview-app failed with exit code $LASTEXITCODE" }
+}
 
-Get-ChildItem -Recurse $Stage -Include __pycache__, '*.pyc', '*.bak', '*.png' |
+Get-ChildItem -Recurse $Stage -Include __pycache__, '*.pyc', '*.bak' |
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
 if (Test-Path $Zip) { Remove-Item -Force $Zip }

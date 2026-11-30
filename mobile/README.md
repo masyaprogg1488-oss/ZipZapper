@@ -1,15 +1,17 @@
-# ZipZapper Mobile (Flutter)
+# ZipZapper Mobile — Flutter Client (Android & iOS)
 
-Cross-platform client for the ZipZapper LAN hub.
+Cross-platform native mobile client for **Android** and **iOS** connecting to your self-hosted ZipZapper hub.
 
 ## Features
 
-- Session login (same API as web)
-- TLS fingerprint pinning (`flutter_secure_storage`)
-- mDNS hub discovery (`_localdrive._tcp`, `_zipzapper._tcp`)
-- E2E file crypto compatible with web (`lib/crypto/file_e2e.dart`)
+- **Android & iOS ready**: Includes iOS local-network, mDNS Bonjour (`_zipzapper._tcp`, `_localdrive._tcp`), camera, microphone, and photo library declarations in [`ios/Runner/Info.plist`](ios/Runner/Info.plist).
+- **Automatic hub discovery**: Combines mDNS discovery with parallel LAN subnet scanning on port `47821` (default) and `5000`, plus manual URL entry.
+- **Dual authentication modes**: Detects server `/api/auth/policy` automatically — signs in with username only (`AUTH_MODE=login`) or username + password (`AUTH_MODE=password`).
+- **DER X.509 SHA-256 TOFU pinning**: Synchronous RFC 6234 SHA-256 fingerprint verification persisted in `flutter_secure_storage`.
+- **Shared Vault crypto**: Fetches `vault_aes.key` via `/api/crypto/vault_key` when `e2ee_required` is enabled and uses web-compatible chunked AES-256-GCM (`lib/crypto/file_e2e.dart`), or uploads directly over TLS when `e2ee_required` is off.
+- **Unified UX**: **Dark**, **AMOLED** (`#000000`), and **Light** themes, **Lite Mode**, and **EN / RU** localization.
 
-## Setup
+## Setup & Run
 
 ```bash
 cd mobile
@@ -17,20 +19,9 @@ flutter pub get
 flutter run
 ```
 
-Set hub URL manually or tap **Find hub** on the same LAN.
+For iOS builds on macOS with Xcode installed:
 
-## E2E uploads
-
-Unlock **E2E Vault** with your master password, then use the same chunked AES-GCM format as the web client (`encrypted=1`, `e2ee_meta` JSON).
-
-See [`../docs/openapi.yaml`](../docs/openapi.yaml) for API details.
-
-## mDNS on server (optional)
-
-Advertise the hub with Avahi/Bonjour so mobile clients auto-discover:
-
+```bash
+cd mobile
+flutter build ios
 ```
-_zipzapper._tcp.local
-```
-
-Register port 5000 (HTTPS) on the machine running `app.py`.

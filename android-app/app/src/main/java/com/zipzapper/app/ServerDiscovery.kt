@@ -21,15 +21,7 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
-/**
- * Scans the local network for ZipZapper servers (ports 47821 and legacy 5000).
- *
- * Strategy:
- *  1. Detect the device's LAN subnet (ConnectivityManager, then NetworkInterface).
- *  2. Probe host IPs with limited parallelism (avoids socket exhaustion on Android).
- *  3. Verify hub identity via /api/hub/identity (engine must be zipzapper-vault).
- *  4. Report progress via [onProgress] (0–100).
- */
+
 object ServerDiscovery {
 
     private val SCAN_PORTS = HubPorts.SCAN_PORTS
@@ -168,15 +160,18 @@ object ServerDiscovery {
     }
 
     private fun isPrivateIp(ip: String): Boolean {
+        if (ip.equals("localhost", ignoreCase = true) || ip == "127.0.0.1") return true
         return try {
             val parts = ip.split(".").map { it.toInt() }
-            if (parts.size != 4) return false
+            if (parts.size != 4 || parts.any { it !in 0..255 }) return false
             val a = parts[0]
             val b = parts[1]
             when (a) {
-                10 -> true
+                10, 26 -> true
                 172 -> b in 16..31
                 192 -> b == 168
+                100 -> b in 64..127
+                169 -> b == 254
                 else -> false
             }
         } catch (_: Exception) {
