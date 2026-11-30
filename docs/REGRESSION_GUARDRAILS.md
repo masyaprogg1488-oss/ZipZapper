@@ -1,78 +1,45 @@
 # ZipZapper Regression Guardrails
 
-Use this checklist after any security, WebView, upload, chat, or storage change.
+Use this checklist after any security, WebView, upload, chat, theme, or storage change.
 
-## Never Change Without A Separate Migration Plan
+## Never Change Without A Migration Plan
 
-- `/v/<token>` media streaming response shape, Range handling, and `decrypt=1`
-  behavior.
-- E2EE upload chunk metadata format.
-- Client-side vault key names and encrypted file metadata fields.
-- DM E2E message payload format (`e2ee_payload`) and ratchet state layout.
-- WebRTC offer/answer/candidate envelope format.
+- `/v/<token>` media streaming response shape, HTTP `Range` (`206`) handling, and `decrypt=1` behavior.
+- E2EE upload chunk metadata layout (`e2ee_meta`) and `vault_aes.key` compatibility.
+- DM E2EE payload envelope (`e2ee_payload`), ECDSA signature verification, and ratchet state layout.
+- WebRTC offer/answer/ICE signaling envelope format.
 
-## Required Smoke Checks
+## Automated Pre-Flight
 
-### Auth And Session
+- Run `python scripts/smoke_check.py` and confirm `SMOKE OK`.
 
-- Login succeeds with a valid account.
-- Failed login is rate-limited after repeated attempts.
-- Register requires a valid invite.
-- Logout clears session and sensitive client session storage.
+## Functional Smoke Checklist
 
-### Chat
+### Auth Modes & Encryption Policy
 
-- Open global chat.
-- Send a normal text message.
-- Edit your own message and confirm the scroll position does not jump to the
-  bottom because of the edit.
-- Send a new message and confirm the chat jumps instantly to the bottom.
-- Send a DM and verify E2E indicators still work.
-- Reply, forward, react, pin, copy, and delete still work.
+- `AUTH_MODE=login`: sign in with username only; verify `/api/config` reports `e2ee_required: false` under `E2EE_REQUIRED=auto`.
+- `AUTH_MODE=password`: register with one-time `gen` invite; verify Argon2id login, rate-limiting on bad passwords, 2FA/session listing on `/security`, and `e2ee_required: true` under `E2EE_REQUIRED=auto`.
+- Logout clears server session and sensitive client session/sent-plaintext caches.
 
-### E2E Media Streaming
+### UX Sync (Themes, Lite Mode, Localization, Mobile)
 
-- Upload encrypted image, audio, and video files.
-- Preview/play each one in the browser.
-- Seek video/audio to force Range requests.
-- Download each file.
-- Close and reopen the viewer.
-- Confirm `/v/...` playback URLs still work and no streaming endpoints were
-  rewritten.
+- Cycle `Dark -> AMOLED -> Light` on any page and confirm all pages (`/`, `/chat`, `/security`, `/login`) reflect the chosen theme.
+- Toggle `Lite Mode` and `EN / RU` and confirm cross-page persistence.
+- Check mobile viewport (`<= 540px`) and notched safe-area headers on `/` and `/chat` — note cards render cleanly without horizontal cramping or header overlap.
 
-### Notes And Comments
+### Cloud Streaming, Notes & ACLs
 
-- Create a note.
-- Edit a note.
-- Attach media to a note.
-- Add a file comment.
-- Edit your own comment.
-- Delete your own comment.
-- Confirm comments auto-scroll only after add/edit, not during unrelated note
-  edits.
+- Upload image, audio, and video files; preview and seek media (`206 Partial Content` Range requests) and download files.
+- Create/edit nested notebooks, notes, note attachments, file descriptions, and file comments.
+- Confirm User B can view/download shared items, while only User A (owner) or an admin can edit or delete User A's items.
 
-### Android WebView
+### Messenger (`chat.html`)
 
-- Start on the local Secure Hub screen.
-- Scan LAN and connect to a `:5000` server.
-- Confirm first fingerprint trust prompt appears.
-- Confirm changed fingerprint prompts before update.
-- Confirm off-origin navigation is blocked.
-- Verify file picker, camera, microphone, chat, notes, and media preview.
+- Send, edit, reply, forward, react, pin, copy, and delete messages in Global chat and DMs (both `E2EE_REQUIRED=0` and `E2EE_REQUIRED=1`).
+- Verify gallery media preview, forward, and delete actions.
 
-### Desktop WebView
+### Native Clients
 
-- Start on the local Secure Hub screen.
-- Scan LAN and connect to a `:5000` server.
-- Confirm first fingerprint trust prompt appears.
-- Confirm changed fingerprint prompts before update.
-- Confirm external navigation is blocked or opened outside the app.
-- Verify no `ZZDesktop` bridge exists on the remote server page.
-
-## Operational Checks
-
-- Redis is reachable only from localhost.
-- `.env`, `server_data/`, `uploads/`, and `notes_data/` have restrictive OS
-  permissions.
-- The server fingerprint shown to users matches the certificate in use.
-- `LAN_MODE=1` is used only on trusted networks.
+- **Desktop Electron (`Windows / Linux / macOS`)**: discover `:47821` (or `:5000`) hub, verify DER SHA-256 TOFU prompt, confirm external origins open outside the app shell, and verify macOS keyboard shortcuts (`Cmd+C/V/A/Q`).
+- **Android WebView**: scan LAN/VPN, verify TOFU cert pinning, test camera/microphone permissions, file uploads, and hardware Back navigation.
+- **Flutter (`Android / iOS`)**: discover or enter `:47821` hub, verify DER SHA-256 pinning, sign in under both `login` and `password` modes, and test file upload/download.

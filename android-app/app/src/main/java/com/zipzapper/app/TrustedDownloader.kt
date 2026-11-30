@@ -19,14 +19,11 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
-/**
- * Downloads files over HTTPS using the same TOFU trust model as [ZZWebViewClient].
- * DownloadManager cannot use WebView-trusted self-signed certs, so we fetch manually.
- */
+
 object TrustedDownloader {
 
     private const val MAX_REDIRECTS = 5
-    /** 0 = no byte cap (stream to disk). Set e.g. [8L shl 30] for an 8 GiB safety ceiling. */
+
     private const val MAX_DOWNLOAD_BYTES = 0L
 
     data class Result(val ok: Boolean, val message: String)
@@ -126,7 +123,7 @@ object TrustedDownloader {
         }
     }
 
-    /** Non-const accessor so a future runtime cap does not require rewiring call sites. */
+
     private fun downloadByteCap(): Long = MAX_DOWNLOAD_BYTES
 
     private fun hubPort(url: URL): Int = if (url.port == -1) 443 else url.port
@@ -156,7 +153,7 @@ object TrustedDownloader {
         val trustManager = object : X509TrustManager {
             @SuppressLint("TrustAllX509TrustManager")
             override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-                // Client certs are not used for hub downloads.
+
             }
 
             override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()

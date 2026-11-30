@@ -3,10 +3,14 @@ const path = require("node:path");
 const os = require("node:os");
 
 function getStorePath() {
-  const baseDir =
-    process.platform === "win32"
-      ? process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming")
-      : process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
+  let baseDir;
+  if (process.platform === "win32") {
+    baseDir = process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
+  } else if (process.platform === "darwin") {
+    baseDir = path.join(os.homedir(), "Library", "Application Support");
+  } else {
+    baseDir = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
+  }
   return path.join(baseDir, "ZipZapperDesktop", "cert-store.json");
 }
 

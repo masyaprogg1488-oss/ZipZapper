@@ -1,7 +1,6 @@
 package com.zipzapper.app
 
 
-
 import android.content.Context
 
 import android.media.MediaRecorder
@@ -11,9 +10,7 @@ import android.os.Build
 import java.io.File
 
 
-
 class VoiceRecordHelper(private val context: Context) {
-
 
 
     private var recorder: MediaRecorder? = null
@@ -21,9 +18,7 @@ class VoiceRecordHelper(private val context: Context) {
     private var outputFile: File? = null
 
 
-
     fun isRecording(): Boolean = recorder != null
-
 
 
     @Throws(Exception::class)
@@ -71,7 +66,6 @@ class VoiceRecordHelper(private val context: Context) {
     }
 
 
-
     fun stop(): File? {
 
         val r = recorder ?: return outputFile
@@ -101,7 +95,6 @@ class VoiceRecordHelper(private val context: Context) {
     }
 
 
-
     fun cancel() {
 
         val r = recorder
@@ -123,4 +116,3 @@ class VoiceRecordHelper(private val context: Context) {
     }
 
 }
-

@@ -1,320 +1,147 @@
+<div align="center">
+
 # ZipZapper
 
-**Ваше приватное облако в локальной сети** — файлы, заметки и мессенджер на своём железе.
+**Self-Hosted Private Hub for Cloud Files, Notes, Real-Time Chat & Voice Calls**
 
-ZipZapper превращает ПК, сервер или Android-телефон в приватный хаб: общее облако, блокноты и чат по Wi‑Fi / LAN / VPN — без сторонних облаков. Данные остаются у вас; DM-переписка шифруется end-to-end на клиентах.
+Turn any PC, home server, Mac, Linux box, or Android phone into a fast, encrypted local hub over Wi-Fi, LAN, Tailscale, or VPN — zero cloud subscriptions, zero third-party telemetry.
+
+[**English**](README.md) · [**Русский**](README.ru.md)
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![Flask](https://img.shields.io/badge/Flask-2.2%2B-000000?logo=flask&logoColor=white)
-![Redis](https://img.shields.io/badge/Redis-sessions%20%26%20SSE-DC382D?logo=redis&logoColor=white)
-![TLS](https://img.shields.io/badge/Transport-TLS%201.3-2ea44f)
-![E2E](https://img.shields.io/badge/DM-E2E%20%2B%20ECDSA-2ea44f)
+![Flask](https://img.shields.io/badge/Backend-Flask%20%2B%20SSE-000000?logo=flask&logoColor=white)
+![TLS](https://img.shields.io/badge/Transport-TLS%201.3%20%2B%20TOFU-2ea44f)
+![Modes](https://img.shields.io/badge/Auth-Open%20Login%20%7C%20Invite%20%2B%202FA-6366f1)
+![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android%20%7C%20iOS-0ea5e9)
 ![License](https://img.shields.io/badge/License-MIT-blue)
 
----
-
-## Содержание
-
-- [Зачем ZipZapper](#зачем-zipzapper)
-- [Быстрый старт](#быстрый-старт)
-- [Требования](#требования)
-- [Первый запуск: сертификат, инвайт, вход](#первый-запуск-сертификат-инвайт-вход)
-- [Веб-интерфейс](#веб-интерфейс)
-- [Центр безопасности](#центр-безопасности)
-- [Настройка сервера (`.env`)](#настройка-сервера-env)
-- [Сеть и доступ с телефона](#сеть-и-доступ-с-телефона)
-- [Консоль администратора](#консоль-администратора)
-- [Клиенты: браузер, Android, Desktop](#клиенты-браузер-android-desktop)
-- [Голосовые звонки (WebRTC)](#голосовые-звонки-webrtc)
-- [Модель безопасности](#модель-безопасности)
-- [Резервное копирование и сброс](#резервное-копирование-и-сброс)
-- [Ручной запуск и разработка](#ручной-запуск-и-разработка)
-- [Структура проекта](#структура-проекта)
-- [Полезные API](#полезные-api)
-- [Решение проблем](#решение-проблем)
-- [Дополнительная документация](#дополнительная-документация)
+</div>
 
 ---
 
-## Зачем ZipZapper
+## Table of Contents
 
-| Возможность | Описание |
+- [Highlights](#highlights)
+- [Two Operating Modes](#two-operating-modes)
+- [Zero-Click Quick Start](#zero-click-quick-start)
+- [Web Interface & Themes](#web-interface--themes)
+- [Native & Mobile Clients](#native--mobile-clients)
+- [Configuration (`.env`)](#configuration-env)
+- [Interactive Admin Console](#interactive-admin-console)
+- [Network, Mobile Access & WebRTC](#network-mobile-access--webrtc)
+- [Security Model & Backups](#security-model--backups)
+- [Manual Setup & Packaging](#manual-setup--packaging)
+- [Project Structure](#project-structure)
+- [Troubleshooting](#troubleshooting)
+
+---
+
+## Highlights
+
+| Module | Capabilities |
 | --- | --- |
-| **Облако** | Загрузка больших файлов чанками, превью, архивы, комментарии, шаринг по токену |
-| **Заметки** | Вложенные блокноты, вложения, совместное редактирование через баннеры |
-| **Мессенджер** | Глобальный чат + личные DM с E2E, реакции, ответы, пины, стикеры, звонки |
-| **Безопасность** | TLS 1.3, 2FA, сессии, доверенные устройства, подтверждение входа |
-| **Локальность** | Всё на вашем ПК/сервере; Redis только на localhost |
-
-> Рассчитан на **доверенную локальную сеть** (домашний Wi‑Fi, VLAN, Tailscale, Radmin VPN). Это не публичный SaaS — открывайте в интернет только осознанно.
+| **Shared Cloud Drive** | Parallel chunked uploads with resume, HTTP `Range` (`206`) media streaming, inline image/video/audio viewer, collapsible ZIP/7z/RAR folder trees, **All / My** filters, comments, share tokens, owner/admin write ACLs |
+| **Notes & Notebooks** | Nested & **private whitelisted notebooks**, drag-and-drop or move-button sorting, auto-saved local drafts with unsaved-exit confirmation, media attachments, fixed cards with overflow hover tooltips & adaptive 1-col CTA |
+| **Messenger & Calls** | Global room + private DMs, 30-day ephemeral chat attachments, collapsible archive/torrent previews, live typing indicators & unread counters, jump-to-unread control, replies, edits, reactions, pins, stickers, screenshot paste, P2P WebRTC voice calls |
+| **Adaptive Security & Quotas** | Zero-Docker encrypted session vault (`Fernet + HMAC`, Windows `icacls` / POSIX `0600`), homoglyph/lookalike username guard, IP-bound bans, hardware auto-tuning (`minimal_safe` -> `extreme_server`), `15 GB` per-user quotas (with unlimited toggles), RAM-first anti-zip-bomb/SFX/polyglot shield, Windows Defender helper & **VirusTotal** (`<= 200 MB`) widget |
+| **Unified UX Everywhere** | **Dark**, **AMOLED** (`#000000` true black), and **Light** themes, **Lite Mode**, **EN / RU** localization, unified GPU slide-in sidebars, slim cross-browser scrollbars & scroll-synced card hover effects across all pages |
+| **True Cross-Platform** | One-click launchers for **Windows**, **Linux**, **macOS**, and **Android (Termux)**; native shells for **Desktop (Electron)**, **Android (WebView)**, and **Android / iOS (Flutter)** |
 
 ---
 
-## Быстрый старт
+## Two Operating Modes
 
-Один клик — `bootstrap.py` сам поднимает Redis (Docker или нативно), ставит зависимости, создаёт `.env` и ключи.
+ZipZapper adapts to how you run your network. Switch modes anytime in `.env` or live in the server console without losing data:
 
-| Платформа | Команда | Что происходит |
+| Feature | Open Hub Mode (`AUTH_MODE=login` — **Default**) | Strict Security Mode (`AUTH_MODE=password`) |
 | --- | --- | --- |
-| **Windows** | Двойной клик по [`auto.bat`](auto.bat) | Python → Docker/Redis → `pip install` → `app.py` |
-| **Linux** | `chmod +x auto.sh && ./auto.sh` | То же через bash |
-| **Android (Termux)** | `chmod +x auto-termux.sh && ./auto-termux.sh` | `pkg` + Redis без Docker |
+| **Best for** | Home Wi-Fi, family/friends LAN, instant multi-device file & note sharing | Shared offices, semi-trusted VLANs, strict account & DM isolation |
+| **Sign-in flow** | Enter username only — accounts are created automatically on first login | One-time invite code (`gen`) + Argon2id password + optional 2FA & login approval |
+| **Default `E2EE_REQUIRED` (`auto`)** | **`off`** — skips redundant browser JS AES-GCM overhead; multi-device DMs work immediately across phones and PCs | **`on`** — browser AES-256-GCM shared vault (`vault_aes.key`) + ECDH P-256 / ECDSA P-256 end-to-end encrypted DMs |
+| **Transport & Disk Protection** | TLS 1.3 in transit + Fernet (`ZIPZAPPER_DB_KEY`) encrypted metadata & messages on disk | TLS 1.3 + Fernet on disk + client-side AES-256-GCM chunks & E2EE DM ratchets |
+| **Shared Hub Permissions** | Everyone can browse/stream/download; only the author or an admin can edit/delete | Everyone can browse/stream/download; only the author or an admin can edit/delete |
 
-Альтернатива — фоновые установщики: [`scripts/install-windows.ps1`](scripts/install-windows.ps1), [`scripts/install-unix.sh`](scripts/install-unix.sh).
+> Need passwordless login **with** client-side encryption, or password login **without** E2EE overhead? Set `E2EE_REQUIRED=1` or `E2EE_REQUIRED=0` explicitly in `.env` (or run `e2ee on` / `e2ee off` in the server console).
 
-После старта в консоли появятся ссылки на все интерфейсы:
+---
+
+## Zero-Click Quick Start
+
+ZipZapper uses one universal cross-platform entrypoint: [`panel.py`](panel.py). On first launch it automatically creates `.venv` (outside Termux), installs and caches `requirements.txt` (by SHA-256), pre-configures `.env` with fresh cryptographic keys, generates a modern `cryptography.x509` TLS 1.3 certificate (`cert.pem` / `key.pem`), starts the server in the background using the fast built-in local session store (no Docker Desktop required!), and opens the **Interactive Terminal Control Panel**.
+
+| Operating System | Command |
+| --- | --- |
+| **Windows 10 / 11** | `python panel.py --autostart` |
+| **Linux** | `python3 panel.py --autostart` |
+| **macOS** | `python3 panel.py --autostart` |
+| **Android (Termux)** | `python panel.py --autostart` |
+
+Right after startup, the interactive terminal dashboard displays live status, all Localhost / Wi-Fi / Tailscale / VPN links, and numbered one-key controls:
 
 ```text
-======================================================
-  ZipZapper - open in browser (accept cert once)
-------------------------------------------------------
-  [LOCAL         ] https://127.0.0.1:47821
-  [Wi-Fi / LAN   ] https://192.168.1.42:47821
-  [Tailscale     ] https://100.x.x.x:47821
-  [VPN (Radmin)  ] https://26.x.x.x:47821
-======================================================
+====================================================================
+  ZIPZAPPER HUB — CONTROL PANEL (Windows / Linux / macOS / Android)
+====================================================================
+  Server        : ● RUNNING (PID 14820 | HTTPS :47821 | TLS 1.3)
+  Hardware tune : AUTO -> STANDARD (32MB×6 | RAM/CPU detected)
+  Session store : Built-in local session store (no Docker/Redis needed)
+  Auth mode     : OPEN HUB — username only (no password/invite)
+  Client E2EE   : Auto -> OFF
+  Users         : 1 | Admins: masya
+  Disk & quotas : Free 205.0 GB | Quota: 15 GB per user (admins unlimited)
+--------------------------------------------------------------------
+  Access URLs (browser / phone / native app):
+    • This device (Localhost)    : https://127.0.0.1:47821
+    • Home network (Wi-Fi/LAN)   : https://192.168.1.42:47821
+    • Tailscale / VPN            : https://100.x.x.x:47821
+====================================================================
+  [1]  Stop / Start server
+  [2]  Restart server
+  [3]  Open hub in browser (https://127.0.0.1:47821)
+  [4]  Switch sign-in mode (Username-only / Password + Invite)
+  [5]  Configure E2EE encryption (Auto / On / Off)
+  [6]  Admins, storage quotas (15 GB / unlimited) & bans
+  [7]  Generate invite code (for password mode)
+  [8]  Network, port, Firewall, TLS, VirusTotal & Docker Redis
+  [9]  View server logs (server.log)
+  [10] Factory reset hub (Wipe all data)
+  [L]  Language / Язык: Русский <-> English
+  [0]  Exit
+====================================================================
 ```
 
-**На телефоне** открывайте **LAN-IP сервера**, не `127.0.0.1` — иначе вы попадёте на сам телефон, а не на хаб.
+1. **Open the `[Wi-Fi / LAN]` URL** on your PC, phone, or tablet (do **not** open `127.0.0.1` on another device).
+2. **Accept the self-signed TLS certificate once** in your browser (or let the native Android / Desktop / Flutter app pin its SHA-256 fingerprint via TOFU).
+3. **Sign in**:
+   - In **`AUTH_MODE=login`** (default): type any username and enter immediately.
+   - In **`AUTH_MODE=password`**: type `gen` in the server console to generate a one-time `INV-...` invite code, then register in the browser.
 
 ---
 
-## Требования
+## Web Interface & Themes
 
-| Компонент | Минимум |
-| --- | --- |
-| Python | **3.10+** (в PATH на Windows) |
-| Redis | Локально на `127.0.0.1` (bootstrap поднимает через Docker или пакетный менеджер) |
-| ОС | Windows 10+, Linux, Termux (Android) |
-| Браузер | Chromium / Firefox / Safari с Web Crypto API (**нужен HTTPS**) |
-| Опционально | Docker Desktop (Windows) — для авто-Redis |
-
-Порты:
-
-- **47821/TCP** — веб-сервер ZipZapper (HTTPS; legacy-клиенты также сканируют 5000)
-- **6379/TCP** — Redis (**только localhost**, не пробрасывать в LAN/интернет)
-
----
-
-## Первый запуск: сертификат, инвайт, вход
-
-### 1. Принять TLS-сертификат
-
-Сервер использует **самоподписанный** сертификат (`cert.pem` / `key.pem`). При первом заходе браузер предупредит — нажмите «Продолжить» / «Доверять».
-
-На странице входа отображается **SHA-256 отпечаток** сертификата — сверьте его с хостом лично или через [`GET /api/server/fingerprint`](#полезные-api). Нативные клиенты (Android / Desktop) запоминают отпечаток автоматически (TOFU).
-
-### 2. Создать инвайт-код
-
-Регистрация **только по приглашению**. В консоли сервера (окно, где запущен `app.py`):
-
-```text
-> gen
-[УСПЕХ]: Сгенерирован инвайт: INV-XXXXXXXXXXXXXXXXXXXXXXXX
-```
-
-Код одноразовый — после регистрации сгорает.
-
-### 3. Зарегистрироваться
-
-1. Откройте `https://<IP-сервера>:47821`
-2. Вкладка регистрации → логин, пароль (8–128: буквы, цифра, A–Z или !@#), инвайт
-3. Логин: латиница/кириллица, цифры, `-_!@#%` (до 32 символов)
-4. Пароль: 8–128 символов, тот же набор символов
-
-Первому пользователю можно выдать админ-права в консоли: `admin username`.
-
-### 4. Войти с другого устройства
-
-- Если включена **2FA** и уже есть активные сессии — потребуется код с `/security` (см. ниже)
-- Можно отметить устройство как **доверенное** (30 дней по умолчанию) — тогда 2FA не спрашивается с этого браузера
-
----
-
-## Веб-интерфейс
-
-| Страница | URL | Назначение |
+| Route | Template | Purpose |
 | --- | --- | --- |
-| **Облако и заметки** | `/` | Файлы, загрузка drag-and-drop, заметки, блокноты, поиск |
-| **Мессенджер** | `/chat` | Глобальный чат, личные DM, стикеры, звонки, E2E в ЛС |
-| **Безопасность** | `/security` | Сессии, 2FA, доверенные устройства, подтверждение входа |
-| **Вход** | встроен в `/` | Логин / регистрация (отдельный `login.html` для редиректов) |
+| `/` | [`templates/index.html`](templates/index.html) | Cloud files, drag-and-drop chunked uploader, media player, nested notebooks & notes |
+| `/chat` | [`templates/chat.html`](templates/chat.html) | Global chat, private DMs, stickers, voice messages, WebRTC calls |
+| `/security` | [`templates/security.html`](templates/security.html) | Active sessions, 2FA codes, trusted devices, login approvals, password management |
+| `/` (signed out) | [`templates/login.html`](templates/login.html) | Sign-in / invite registration screen with TLS SHA-256 fingerprint badge |
 
-### Облако (`index.html`)
+### Global Appearance & Performance Sync
 
-- Чанковая загрузка с возобновлением, параллельные потоки (в LAN без искусственных лимитов)
-- E2E Vault: файлы шифруются в браузере (AES-256-GCM)
-- Превью изображений, видео, аудио; просмотр ZIP/7z/RAR
-- Комментарии к файлам, описания, пагинация
-- Заметки с вложениями, вложенные блокноты, хлебные крошки
+Changes made on **any** page automatically apply across `/`, `/chat`, `/security`, `/login`, and open tabs:
 
-### Мессенджер (`chat.html`)
-
-- **Глобальный чат** — серверное шифрование Fernet (не E2E между пользователями)
-- **Личные DM** — E2E (ECDH P-256 → AES-256-GCM), ключи в IndexedDB
-- Подписи сообщений ECDSA, индикаторы verified / tampered
-- Сверка ключей (5 эмодзи), реакции, ответы, пересылка, редактирование, закрепы
-- Read receipts, typing, presence через **SSE**
-- Стикеры, OG-превью ссылок, вставка скриншотов Ctrl+V
-- Голосовые/видео звонки WebRTC в ЛС — см. [docs/WEBRTC.md](docs/WEBRTC.md)
+- **3 Themes**: `Dark` (`#05070a`), `AMOLED` (`#000000` pure black for OLED phones/monitors), and `Light` (`#f1f5f9`).
+- **Lite Mode (Weak-Device Mode)**: Disables heavy backdrop blurs, decorative glow shadows, and non-essential animations for smooth 60 FPS scrolling on older phones, tablets, and integrated GPUs.
+- **Mobile & iOS Ready**: Full `safe-area-inset` support for notched iPhones/Androids, touch-friendly single-column note cards on narrow screens, and WebKit PWA meta tags.
 
 ---
 
-## Центр безопасности
+## Native & Mobile Clients
 
-Страница [`/security`](templates/security.html) — единое место для защиты аккаунта.
+### 1. Desktop App — Windows, Linux & macOS ([`desktop-webview-app/`](desktop-webview-app/))
 
-| Функция | Описание |
-| --- | --- |
-| **Активные сессии** | Список устройств/браузеров; завершить одну или все кроме текущей |
-| **Двухфакторная аутентификация (2FA)** | При входе с нового места — 6-значный код; включение/выключение в настройках |
-| **Доверенные устройства** | «Запомнить это устройство» на 30 дней (`TRUSTED_DEVICE_DAYS`); можно отозвать |
-| **Ожидающий вход** | Если кто-то входит в ваш аккаунт — подтвердить или **отклонить** (Deny) |
-| **Deny cooldown** | Отклонение блокирует повторный вход с того же IP на 24 ч (`LOGIN_DENY_COOLDOWN_SEC`) |
-| **Смена пароля** | Текущий пароль + два новых (без вставки); проверка сложности; совпадение новых полей |
-
-> Код 2FA показывается **только** на `/security` у уже вошедшего пользователя — не во всплывающих окнах на других страницах.
-
-Защита от перебора пароля:
-
-- Регистрация и смена пароля: 8–128, буквы + цифра + (заглавная или спецсимвол); **Strong** — заглавная и спецсимвол без повторов (`Secret1!`), либо 14+ разнообразных
-
-- 5 неудачных попыток → блок IP на **5 минут**
-- Rate limit на `/login`, `/register`, `/login/2fa`
-
----
-
-## Настройка сервера (`.env`)
-
-При первом запуске `bootstrap.py` копирует [`.env.example`](.env.example) → `.env` и генерирует секреты (`ZIPZAPPER_*`). **Не коммитьте `.env` в git.**
-
-### Основные параметры
-
-| Переменная | По умолчанию | Описание |
-| --- | --- | --- |
-| `BIND_ADDR` | `0.0.0.0` | Интерфейс прослушивания |
-| `BIND_PORT` | `47821` | HTTPS-порт |
-| `REDIS_URL` | `redis://127.0.0.1:6379/0` | Redis (**только localhost**) |
-| `LAN_MODE` | `1` | Режим LAN: большие чанки, мягкие лимиты для доверенных IP |
-| `E2EE_REQUIRED` | `1` | Отклонять незашифрованные загрузки в vault |
-| `SHARED_VAULT` | `1` | `1` = общее облако для всех пользователей хаба; `0` = файлы только владельца |
-| `CHUNK_SIZE_MB` | `32` (LAN) | Размер чанка загрузки |
-| `PARALLEL_UPLOADS` | `8` (LAN) | Параллельных потоков загрузки |
-| `SYNC_MIN_INTERVAL_SEC` | `0` (LAN) | Минимальный интервал синхронизации клиента |
-| `SESSION_COOKIE_SECURE` | `true` | Cookie только по HTTPS |
-| `SESSION_LIFETIME_HOURS` | `168` | Время жизни сессии (7 дней) |
-
-При старте создаётся `kubeconfig.yaml` (порт и URL хаба); тот же текст доступен по `/kubeconfig.yaml`.
-
-### Безопасность и сессии
-
-| Переменная | По умолчанию | Описание |
-| --- | --- | --- |
-| `TRUSTED_DEVICE_DAYS` | `30` | Срок доверенного устройства |
-| `LOGIN_DENY_COOLDOWN_SEC` | `86400` | Cooldown после Deny входа (сек) |
-| `PENDING_LOGIN_TTL_SEC` | `600` | Время жизни запроса на подтверждение входа |
-| `ZIPZAPPER_FLASK_SECRET_KEY` | auto | Секрет Flask-сессий |
-| `ZIPZAPPER_DB_KEY` | auto | Fernet-ключ метаданных на диске |
-| `ZIPZAPPER_FILE_SERIALIZER_KEY` | auto | Ключ токенов файлов |
-
-### WebRTC (звонки)
-
-| Переменная | Описание |
-| --- | --- |
-| `WEBRTC_TURN_URL` | TURN-сервер, если устройства в разных подсетях |
-| `WEBRTC_TURN_USER` / `WEBRTC_TURN_CRED` | Учётка **coturn** (не логин ZipZapper); при слабых значениях bootstrap генерирует случайные |
-| `WEBRTC_STUN_URLS` | Дополнительные STUN (через запятую) |
-
-### TLS
-
-| Переменная | Описание |
-| --- | --- |
-| `CERT_PATH` | Путь к `cert.pem` |
-| `KEY_PATH` | Путь к `key.pem` |
-| `REGEN_TLS_CERT` | `1` — пересоздать сертификат при старте |
-
-### Режимы хранилища
-
-**`SHARED_VAULT=1`** (по умолчанию) — семейное/дружеское облако: все залогиненные пользователи видят общие файлы и заметки. Сервер выдаёт vault-ключ после логина.
-
-**`SHARED_VAULT=0`** — строгая изоляция: ключ файлов из пароля каждого пользователя; чужие файлы не открыть.
-
-**DM-чаты** всегда E2E между двумя участниками — независимо от `SHARED_VAULT`.
-
-Подробнее: [`docs/SECURITY_MODEL.md`](docs/SECURITY_MODEL.md).
-
-### Доверенные сети (LAN mode)
-
-Автоматически считаются локальными: `192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`, Tailscale `100.64.x.x`, Radmin `26.x.x.x`, `127.0.0.1`.
-
----
-
-## Сеть и доступ с телефона
-
-1. **Запустите сервер** на ПК, подключённом к Wi‑Fi.
-2. В консоли найдите строку `[Wi-Fi / LAN] https://192.168.x.x:47821`.
-3. На телефоне в той же сети откройте этот URL.
-4. Примите сертификат один раз.
-
-### Windows Firewall
-
-`bootstrap.py` в LAN-режиме может добавить правило для порта из `BIND_PORT`. Если не сработало:
-
-```powershell
-netsh advfirewall firewall add rule name="ZipZapper HTTPS" dir=in action=allow protocol=TCP localport=47821
-```
-
-### Tailscale / VPN
-
-Установите Tailscale на сервер и клиенты — используйте IP `100.x.x.x` из вывода консоли. Redis по-прежнему только на машине с сервером.
-
-### Чего не делать
-
-- Не пробрасывайте **6379** (Redis) наружу
-- Не публикуйте порт сервера в интернет без reverse-proxy, жёсткого TLS и понимания рисков
-- Не храните `.env` и `server_data/` в публичных репозиториях
-
----
-
-## Консоль администратора
-
-В окне, где работает `app.py`, введите команды (после `help`):
-
-| Команда | Действие |
-| --- | --- |
-| `help` | Список команд |
-| `gen` | Создать одноразовый инвайт-код |
-| `admin USER` | Выдать права администратора |
-| `unadmin USER` | Снять права администратора |
-| `ban USER причина` | Бан + принудительный выход из сессии |
-| `unban USER` | Снять бан |
-| `mute USER 10m причина` | Мут в глобальном чате (`5s`, `10m`, `1h`, `2d`) |
-| `unmute USER` | Снять мут |
-| `deluser USER` | Удалить аккаунт и все данные пользователя |
-| `wipe` | Полная очистка (данные, TLS, Redis) + перезапуск |
-| `exit` | Остановить сервер |
-
----
-
-## Клиенты: браузер, Android, Desktop
-
-### Браузер (рекомендуется)
-
-Полный функционал: Web Crypto, E2E, загрузки, звонки. Три самодостаточных шаблона в [`templates/`](templates/): `index.html`, `chat.html`, `security.html`, `login.html`.
-
-### Android ([`android-app/`](android-app/))
-
-- Сканирование LAN на портах 47821 и 5000 (~5–15 с)
-- TOFU-пиннинг самоподписанного TLS (без страшных SSL-страниц WebView)
-- Микрофон, камера, загрузка файлов
-- Кнопка **Change server** в меню — вернуться к экрану поиска сервера
-
-Сборка: Android Studio → Open `android-app/` → Run. Release: `./gradlew assembleRelease`.  
-Подробнее: [`android-app/README.md`](android-app/README.md).
-
-### Desktop ([`desktop-webview-app/`](desktop-webview-app/))
-
-Electron-оболочка без адресной строки, LAN-сканер, TOFU-сертификаты.
+Clean Electron shell without browser chrome, featuring multi-subnet LAN/Tailscale/VPN discovery (ports `47821` and `5000`), native macOS menu & clipboard shortcuts, and DER X.509 SHA-256 certificate pinning (TOFU).
 
 ```bash
 cd desktop-webview-app
@@ -322,175 +149,212 @@ npm install
 npm start
 ```
 
-Подробнее: [`desktop-webview-app/README.md`](desktop-webview-app/README.md).
+Details: [`desktop-webview-app/README.md`](desktop-webview-app/README.md).
 
-### Flutter ([`mobile/`](mobile/))
+### 2. Android WebView App ([`android-app/`](android-app/))
 
-Опциональный клиент с тем же API и форматом E2E (в разработке / экспериментальный).
+Lightweight native Kotlin wrapper with fast parallel Wi-Fi/VPN scanner, automatic TOFU SSL pinning (no WebView SSL warning screens), camera/microphone/file upload support, hardware Back navigation, and Dark / AMOLED / Light discovery UI.
+
+- Build in Android Studio (`Open -> android-app/`) or run `./gradlew assembleRelease`.
+- Details: [`android-app/README.md`](android-app/README.md).
+
+### 3. Flutter Cross-Platform Client — Android & iOS ([`mobile/`](mobile/))
+
+Native Flutter app supporting both **Android** and **iOS** ([`mobile/ios/Runner/Info.plist`](mobile/ios/Runner/Info.plist) included), mDNS + subnet discovery on port `47821`, synchronous RFC 6234 SHA-256 DER X.509 pinning, shared vault AES-256-GCM file transfers, Dual Auth (`login` & `password`), Dark / AMOLED / Light themes, and Lite Mode.
+
+```bash
+cd mobile
+flutter pub get
+flutter run
+```
+
+Details: [`mobile/README.md`](mobile/README.md).
 
 ---
 
-## Голосовые звонки (WebRTC)
+## Configuration (`.env`)
 
-Кратко:
+`bootstrap.py` automatically creates `.env` from [`.env.example`](.env.example) and populates random cryptographic keys (`ZIPZAPPER_*`). Never commit `.env` to version control.
 
-1. Все участники в **одной сети** (или настроен **TURN** в `.env`)
-2. Сайт открыт по **LAN-IP**, не `127.0.0.1`
-3. Личный чат (не глобальный) → кнопка телефона в шапке
-4. Сигналинг в ЛС идёт в E2E-обёртке; голос — P2P (или через ваш TURN)
+### Core & Mode Settings
 
-Полная инструкция: **[docs/WEBRTC.md](docs/WEBRTC.md)** (TURN/coturn, troubleshooting).
+| Variable | Default | Description |
+| --- | --- | --- |
+| `AUTH_MODE` | `login` | `login` = passwordless username sign-in; `password` = invite + Argon2id password + 2FA |
+| `E2EE_REQUIRED` | `auto` | `auto` (`0` in `login` mode, `1` in `password` mode), `1` = enforce client E2EE, `0` = server Fernet + TLS |
+| `LAN_MODE` | `1` | Enables high-speed LAN chunk sizes and relaxed local rate limits for private/VPN IPs |
+| `BIND_ADDR` | `0.0.0.0` | Network interface to bind (`0.0.0.0` listens on all local/VPN interfaces) |
+| `BIND_PORT` | `47821` | HTTPS server port |
+| `REDIS_URL` | `redis://127.0.0.1:6379/0` | Local Redis URL (falls back to in-process store if unreachable) |
+| `SESSION_COOKIE_SECURE` | `true` | Restricts session cookies to HTTPS |
+| `SESSION_LIFETIME_HOURS` | `168` | Session lifetime in hours (7 days) |
+
+### Performance & Upload Tuning
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `HW_PRESET` | `auto` | Hardware profile (`auto`, `minimal_safe`, `mobile_low`, `standard`, `high_perf`, `enthusiast`, `workstation`, `extreme_server`) editable in `panel.py` `[8] -> [7]` |
+| `CHUNK_SIZE_MB` | `32` | Desktop upload chunk size in MB |
+| `PARALLEL_UPLOADS` | `8` | Parallel chunk streams on desktop |
+| `MOBILE_CHUNK_SIZE_MB` | `8` | Mobile upload chunk size in MB |
+| `MOBILE_PARALLEL_UPLOADS` | `2` | Parallel chunk streams on mobile |
+| `STREAM_BUFFER_SIZE` | `1048576` | Streaming read buffer in bytes (1 MB) |
+| `SYNC_MIN_INTERVAL_SEC` | `0` | Minimum client sync interval (`0` = instant in LAN) |
+| `DEFAULT_USER_QUOTA_GB` | `15` | Per-user storage quota in GB (admins always have unlimited storage) |
+| `QUOTA_UNLIMITED_ALL` | `0` | Set to `1` (or toggle in `panel.py` `[6]`) to grant unlimited storage to all users |
+| `VIRUSTOTAL_API_KEY` | optional | VirusTotal API v3 key for `<= 200 MB` cloud scans (falls back to 8-engine local deep scan when unset) |
+| `STALE_PART_MAX_AGE_HOURS` | `48` | Cleanup threshold for unfinished chunk uploads |
+
+### Security, TLS & WebRTC
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `TRUSTED_DEVICE_DAYS` | `30` | Remembered 2FA device lifetime in days |
+| `TWOFA_OFFLINE_GRACE_SEC` | `86400` | Offline inactivity window (seconds, 24h default) after which abandoned/incognito sessions stop blocking 2FA login |
+| `LOGIN_DENY_COOLDOWN_SEC` | `86400` | IP cooldown after an active user clicks **Deny** on a login attempt |
+| `PENDING_LOGIN_TTL_SEC` | `600` | Expiration time for pending login approval prompts |
+| `CERT_PATH` / `KEY_PATH` | `cert.pem` / `key.pem` | Paths to TLS certificate and private key |
+| `REGEN_TLS_CERT` | `0` | Set to `1` to force regenerating self-signed TLS cert on next start |
+| `WEBRTC_STUN_URLS` | optional | Comma-separated STUN servers for WebRTC |
+| `WEBRTC_TURN_URL` | optional | TURN server URL (`turn:host:3478`) for cross-subnet/NAT calls |
+| `WEBRTC_TURN_USER` / `WEBRTC_TURN_CRED` | optional | `coturn` credentials (auto-hardened by `bootstrap.py` if weak) |
 
 ---
 
-## Модель безопасности
+## Interactive Admin Console
 
-| Слой | Защита |
+`panel.py` submenus also expose `[6]` user quota toggles, IP ban management (`[10]`), host private/shared notebook management (`[11]`), user password resets (`[12]`), clearing stale 2FA sessions (`[13]`), and `[8]` hardware profile presets (`[7]`) + VirusTotal API key (`[6]`).
+
+| Command | Description |
 | --- | --- |
-| Транспорт | TLS 1.3, HSTS, CSP, `X-Frame-Options` |
-| Аутентификация | Argon2id, CSRF, brute-force lockout, 2FA, trusted devices |
-| DM | ECDH + AES-256-GCM; ключи только на клиенте |
-| Подписи | ECDSA P-256, проверка в реальном времени |
-| Файлы | Клиентское AES-256-GCM; режим shared/per-user |
-| Anti-MITM | Отпечаток TLS + пиннинг в нативных клиентах |
-| Нагрузка | Rate limits, лимиты SSE и параллельных загрузок |
-
-Честные ограничения и threat model: **[docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md)**.  
-Чеклист перед изменениями безопасности: **[docs/REGRESSION_GUARDRAILS.md](docs/REGRESSION_GUARDRAILS.md)**.
+| `help` | Show all available console commands and active hub policy |
+| `auth` / `auth login` / `auth password` | View or switch authentication mode live (`login` vs `password`) |
+| `e2ee` / `e2ee auto` / `e2ee on` / `e2ee off` | View or switch encryption policy live (`auto`, `1`, `0`) |
+| `gen` | Generate a one-time registration invite code (`INV-...`) for `password` mode |
+| `admin <user>` / `unadmin <user>` | Grant or revoke administrator privileges |
+| `ban <user> [reason]` / `unban <user>` | Ban user and terminate active sessions immediately, or lift ban |
+| `mute <user> <dur> [reason]` / `unmute <user>` | Mute user in global chat (`30s`, `10m`, `2h`, `1d`) or unmute |
+| `deluser <user>` | Delete user account, sessions, and associated profile state |
+| `wipe` | Full factory reset (wipes uploads, notes, users, Redis keys & TLS certs, then restarts) |
+| `exit` | Gracefully stop the server |
 
 ---
 
-## Резервное копирование и сброс
+## Network, Mobile Access & WebRTC
 
-### Что сохранить
+- **Same Wi-Fi / LAN**: Connect phones and laptops to the `[Wi-Fi / LAN] https://192.168.x.x:47821` address printed at startup.
+- **Tailscale / ZeroTier / Radmin VPN**: Install your mesh VPN on the host and clients; `bootstrap.py` detects `100.64.0.0/10` and `26.0.0.0/8` interfaces automatically.
+- **Firewall Rules** (if automatic LAN rule creation was skipped without admin rights):
+  - **Windows (PowerShell as Admin)**:
+    ```powershell
+    netsh advfirewall firewall add rule name="ZipZapper HTTPS" dir=in action=allow protocol=TCP localport=47821
+    ```
+  - **Linux (`ufw`)**:
+    ```bash
+    sudo ufw allow 47821/tcp
+    ```
+- **Voice Calls (WebRTC)**: Direct peer-to-peer audio in private DMs over LAN, or relayed through your own `coturn` instance across NATs. Full setup guide: [`docs/WEBRTC.md`](docs/WEBRTC.md).
 
-| Путь | Содержимое |
+---
+
+## Security Model & Backups
+
+| Layer | Protection |
 | --- | --- |
-| `server_data/` | Пользователи, инвайты, метаданные (зашифрованы Fernet) |
-| `uploads/` | Зашифрованные файлы |
-| `notes_data/` | Заметки и блокноты |
-| `.env` | Конфигурация и секреты |
-| `cert.pem` / `key.pem` | TLS (если клиенты уже запомнили отпечаток) |
+| **Transport** | TLS 1.3 (`cert.pem` / `key.pem`), `Strict-Transport-Security`, CSP, `X-Frame-Options: DENY`, CSRF tokens |
+| **Certificate Pinning** | SHA-256 fingerprint displayed on login + DER X.509 TOFU pinning in Desktop, Android, and Flutter clients |
+| **At-Rest Storage** | User DB, metadata, notes, and server-stored messages encrypted via Fernet (`ZIPZAPPER_DB_KEY`) |
+| **Client-Side E2EE (`E2EE_REQUIRED=1`)** | Shared Vault AES-256-GCM chunked file encryption + ECDH P-256 / ECDSA P-256 signed & ratcheted DMs |
+| **Access Control** | Shared read access for hub members; owner-or-admin enforcement on edits and deletions; brute-force IP lockouts |
 
-### Полный сброс
+Detailed threat model and architecture notes: [`docs/SECURITY_MODEL.md`](docs/SECURITY_MODEL.md) · [`docs/REGRESSION_GUARDRAILS.md`](docs/REGRESSION_GUARDRAILS.md).
 
-- Консоль: команда `wipe`
-- Или вручную удалить `uploads/`, `notes_data/`, `server_data/` и перезапустить
+### Backing Up Your Hub
 
-После `wipe` или удаления данных потребуются новые инвайты и регистрация.
+Copy these paths while the server is stopped to preserve your entire hub state (including pinned TLS identity):
+
+- `.env` — master secrets and configuration
+- `cert.pem` & `key.pem` — TLS certificate & private key
+- `server_data/` — encrypted user accounts, chat history, metadata, and `vault_aes.key`
+- `uploads/` — stored cloud files
+- `notes_data/` — notebooks and notes
 
 ---
 
-## Ручной запуск и разработка
+## Manual Setup & Packaging
 
 ```bash
 python -m venv .venv
 
-# Windows PowerShell:
+# Windows PowerShell
 .\.venv\Scripts\Activate.ps1
-# Linux/macOS:
+
+# Linux / macOS
 source .venv/bin/activate
 
 pip install -r requirements.txt
-cp .env.example .env   # или дождаться bootstrap
 python bootstrap.py --autostart
-python app.py
 ```
 
-Redis должен отвечать по `REDIS_URL`. HTTPS обязателен для Web Crypto в браузере.
-
-### Проверка без запуска сервера
+### Sanity Check (No Server Required)
 
 ```bash
 python scripts/smoke_check.py
 ```
 
-### Сборка dist-пакета
+### Build Portable Release Archive (Windows PowerShell)
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/sync-dist.ps1
 ```
 
-Создаёт `dist/ZipZapper/` и `dist/ZipZapper.zip` для переноса на другую машину.
+Produces a clean `dist/ZipZapper/` folder and `dist/ZipZapper.zip` ready to copy to any machine.
 
 ---
 
-## Структура проекта
+## Project Structure
 
 ```text
-app.py                  # Flask: REST + SSE + консоль админа
-bootstrap.py            # Авто-настройка: Redis, Docker, .env, pip, firewall
-auto.bat / auto.sh / auto-termux.sh
-templates/
-  index.html            # Облако и заметки
-  chat.html             # Мессенджер
-  security.html         # Центр безопасности
-  login.html            # Страница входа
-scripts/
-  install-windows.ps1   # Фоновая установка зависимостей (Windows)
-  install-unix.sh       # Фоновая установка (Linux)
-  sync-dist.ps1         # Сборка dist/ZipZapper.zip
-  smoke_check.py        # Быстрые проверки
-android-app/            # Android WebView-клиент
-desktop-webview-app/    # Electron-клиент
-mobile/                 # Flutter-клиент (опционально)
-docs/                   # WebRTC, security model, guardrails
-requirements.txt
-.env.example
+ZipZapper/
+├── app.py                      # Flask HTTPS server, REST API, SSE stream & local control API
+├── panel.py                    # Universal launcher & interactive terminal dashboard (Windows / Linux / macOS / Termux)
+├── bootstrap.py                # Zero-click provisioning (.venv, pip cache, .env, firewall, LAN URLs)
+├── requirements.txt            # Pinned Python dependencies
+├── .env.example                # Default configuration template
+├── templates/
+│   ├── index.html              # Cloud drive, media viewer & nested notebooks
+│   ├── chat.html               # Real-time messenger & WebRTC calls
+│   ├── security.html           # Sessions, 2FA, trusted devices & login approvals
+│   └── login.html              # Sign-in / invite registration & cert fingerprint view
+├── desktop-webview-app/        # Electron desktop client (Windows, Linux, macOS)
+├── android-app/                # Native Android Kotlin WebView client
+├── mobile/                     # Flutter mobile client (Android & iOS)
+├── scripts/
+│   ├── install-windows.ps1     # Background Docker/Redis helper for Windows
+│   ├── install-unix.sh         # Background Redis helper for Linux, macOS & Termux
+│   ├── smoke_check.py          # Fast offline syntax, template & config verification
+│   └── sync-dist.ps1           # Portable dist/ZipZapper.zip packager
+└── docs/
+    ├── SECURITY_MODEL.md       # Threat model, auth/encryption modes & operational hardening
+    ├── WEBRTC.md               # LAN/VPN voice calls & coturn configuration
+    └── REGRESSION_GUARDRAILS.md# Pre-release verification checklist
 ```
 
-**Runtime-папки** (создаются при первом запуске): `uploads/`, `notes_data/`, `server_data/`.
-
 ---
 
-## Полезные API
+## Troubleshooting
 
-| Endpoint | Назначение |
+| Symptom | Fix |
 | --- | --- |
-| `GET /api/config` | Чанки, LAN mode, лимиты загрузки |
-| `GET /api/network` | Как сервер классифицирует ваш IP |
-| `GET /api/server/fingerprint` | SHA-256 отпечаток TLS для пиннинга |
-| `GET /api/crypto/vault_key` | Ключ vault (после логина) |
-| `GET /sync_all` | Файлы + заметки + блокноты (пагинация) |
-| `GET /api/session/stream` | SSE: presence, typing, события |
-| `GET /api/security/sessions` | Сессии и доверенные устройства |
-| `GET /api/chat/history/<peer>` | История чата + закрепы |
+| `Python 3.10+ not found` | Install Python 3.10+ (enable **Add Python to PATH** on Windows, or `brew install python` on macOS) |
+| Phone cannot reach hub | Ensure both devices share Wi-Fi/VPN, use the `192.168.x.x` LAN IP (never `127.0.0.1`), and allow TCP `47821` in firewall |
+| Browser blocks Web Crypto | Always open `https://...` — browsers disable Web Crypto on plain HTTP origins |
+| Redis / Docker not installed | No action needed: ZipZapper automatically falls back to its built-in thread-safe local session store, or install Redis for multi-worker scaling |
+| Certificate changed warning in app | Expected after `wipe` or `REGEN_TLS_CERT=1`; verify the new SHA-256 fingerprint and tap **Trust & update** |
+| Voice call fails across subnets | Configure `WEBRTC_TURN_URL`, `WEBRTC_TURN_USER`, and `WEBRTC_TURN_CRED` in `.env` (see [`docs/WEBRTC.md`](docs/WEBRTC.md)) |
 
 ---
 
-## Решение проблем
+## License
 
-| Симптом | Что проверить |
-| --- | --- |
-| `Python not found` | Установите Python 3.10+ с галочкой **Add to PATH** (Windows) |
-| Redis connection refused | Запустите Docker или `redis-server`; смотрите `.bootstrap.log` |
-| Страница не открывается с телефона | Тот же Wi‑Fi? Firewall на 47821? Используете LAN-IP, не localhost? |
-| Web Crypto / E2E не работает | Только **HTTPS**; HTTP не поддерживается |
-| Звонки не соединяются | LAN-IP на всех устройствах; при NAT — TURN в `.env` ([WEBRTC.md](docs/WEBRTC.md)) |
-| Сломался TLS после переустановки | Клиенты увидят новый отпечаток — подтвердите заново или `REGEN_TLS_CERT=0` и сохраните старые `cert.pem` |
-| Медленная синхронизация | `SYNC_MIN_INTERVAL_SEC=0` в LAN; проверьте нагрузку на диск |
-| Загрузка обрывается | Увеличьте `CHUNK_SIZE_MB` / `PARALLEL_UPLOADS`; смотрите `STALE_PART_MAX_AGE_HOURS` |
-
-Логи bootstrap: [`.bootstrap.log`](.bootstrap.log) (в корне проекта после `auto.bat` / `auto.sh`).
-
----
-
-## Дополнительная документация
-
-| Документ | Тема |
-| --- | --- |
-| [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md) | Threat model, SHARED_VAULT, E2E DM |
-| [docs/WEBRTC.md](docs/WEBRTC.md) | Звонки, TURN, coturn |
-| [docs/REGRESSION_GUARDRAILS.md](docs/REGRESSION_GUARDRAILS.md) | Чеклист перед security-изменениями |
-| [android-app/README.md](android-app/README.md) | Сборка Android |
-| [desktop-webview-app/README.md](desktop-webview-app/README.md) | Desktop Electron |
-
----
-
-## Лицензия
-
-MIT — используйте свободно на свой страх и риск в доверенных сетях.
-
----
-
-**Сделано для тех, кто хочет, чтобы облако жило дома.**
+Released under the **MIT License**. Built for self-hosters who want their cloud, notes, and chats to live on their own hardware.

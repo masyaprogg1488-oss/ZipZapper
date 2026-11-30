@@ -4,9 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ZipZapper Desktop</title>
+  <script>
+    (function() {
+      const th = localStorage.getItem("theme") || "dark";
+      if (th === "light") document.documentElement.classList.add("light-mode");
+      else if (th === "amoled") document.documentElement.classList.add("amoled-mode");
+      if (localStorage.getItem("lite_mode") === "1") document.documentElement.classList.add("lite-mode");
+    })();
+  </script>
   <style>
     :root {
-      --bg: #020305;
+      --bg: #05070a;
       --panel: #0b1018;
       --panel2: #0f1520;
       --accent: #3b82f6;
@@ -15,13 +23,31 @@
       --text: #e2e8f0;
       --dim: #64748b;
     }
+    :root.amoled-mode {
+      --bg: #000000;
+      --panel: #050507;
+      --panel2: #09090d;
+      --border: rgba(255,255,255,0.11);
+      --text: #f1f5f9;
+      --dim: #71717a;
+    }
+    :root.light-mode {
+      --bg: #f1f5f9;
+      --panel: #ffffff;
+      --panel2: #f8fafc;
+      --accent: #2563eb;
+      --accent2: #1d4ed8;
+      --border: rgba(0,0,0,0.1);
+      --text: #0f172a;
+      --dim: #475569;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%;
       height: 100%;
       background: var(--bg);
       color: var(--text);
-      font-family: "Segoe UI", system-ui, sans-serif;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
       overflow: hidden;
       user-select: none;
     }
@@ -29,8 +55,9 @@
       position: fixed;
       inset: 0;
       pointer-events: none;
-      background: radial-gradient(circle at 50% 38%, rgba(59,130,246,0.12) 0%, rgba(2,3,5,0) 58%);
+      background: radial-gradient(circle at 50% 38%, rgba(59,130,246,0.12) 0%, transparent 58%);
     }
+    :root.amoled-mode .glow, :root.lite-mode .glow { display: none; }
     .page {
       position: relative;
       z-index: 1;
@@ -39,18 +66,16 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 42px 22px 24px;
+      justify-content: center;
+      padding: 36px 22px 24px;
       overflow: auto;
     }
-    .logo {
-      margin-bottom: 28px;
-      text-align: center;
-    }
+    .logo { margin-bottom: 26px; text-align: center; }
     .logo h1 {
       font-size: 2rem;
       font-weight: 900;
       letter-spacing: -0.4px;
-      background: linear-gradient(135deg,#e2e8f0 0%,#64748b 100%);
+      background: linear-gradient(135deg, var(--text) 0%, var(--dim) 100%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
@@ -65,7 +90,7 @@
     .section {
       display: none;
       width: 100%;
-      max-width: 380px;
+      max-width: 390px;
       flex-direction: column;
       gap: 12px;
     }
@@ -88,7 +113,7 @@
       letter-spacing: .5px;
     }
     .btn {
-      border: 1px solid transparent;
+      border: 1px solid var(--border);
       border-radius: 13px;
       min-height: 46px;
       cursor: pointer;
@@ -97,15 +122,16 @@
       font-family: inherit;
       transition: .18s;
       color: var(--text);
-      background: rgba(255,255,255,0.04);
+      background: rgba(128,128,128,0.06);
+      padding: 0 14px;
     }
-    .btn:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.14); }
+    .btn:hover { background: rgba(128,128,128,0.12); }
     .btn-primary {
       color: #fff;
       border-color: transparent;
       background: var(--accent);
     }
-    .btn-primary:hover { background: var(--accent2); border-color: transparent; }
+    .btn-primary:hover { background: var(--accent2); }
     .input-row { display: flex; gap: 8px; }
     .ip {
       flex: 1;
@@ -128,18 +154,14 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .server-list {
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-    }
+    .server-list { display: flex; flex-direction: column; gap: 9px; }
     .server {
       width: 100%;
       text-align: left;
       border-radius: 13px;
       border: 1px solid var(--border);
       background: var(--panel2);
-      color: #fff;
+      color: var(--text);
       min-height: 48px;
       padding: 0 14px;
       font-size: .92rem;
@@ -155,7 +177,7 @@
     .progress-bg {
       height: 6px;
       border-radius: 99px;
-      background: rgba(255,255,255,0.06);
+      background: rgba(128,128,128,0.14);
       overflow: hidden;
     }
     .progress {
@@ -165,6 +187,18 @@
       transition: width .2s ease;
     }
     .muted { color: var(--dim); font-size: .85rem; }
+    .utils { margin-top: 20px; display: flex; gap: 8px; }
+    .util-btn {
+      border: 1px solid var(--border);
+      background: rgba(128,128,128,0.06);
+      color: var(--dim);
+      border-radius: 11px;
+      padding: 8px 12px;
+      font-size: .78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .util-btn:hover { color: var(--text); }
   </style>
 </head>
 <body>
@@ -172,15 +206,15 @@
   <div class="page">
     <div class="logo">
       <h1>ZipZapper</h1>
-      <p>Secure Hub</p>
+      <p id="lbl-sub">Local Hub</p>
     </div>
 
     <div class="section" id="sec-home">
       <div class="card">
-        <div class="label">Connect</div>
+        <div class="label" id="lbl-connect">Connect</div>
         <button class="btn btn-primary" id="btn-scan-home">Scan network</button>
         <div class="input-row">
-          <input class="ip" id="ip-home" placeholder="192.168.1.100" />
+          <input class="ip" id="ip-home" placeholder="192.168.1.100 or 127.0.0.1" />
           <button class="go" id="go-home">Go</button>
         </div>
       </div>
@@ -188,7 +222,7 @@
 
     <div class="section" id="sec-last">
       <div class="card">
-        <div class="label">Last session</div>
+        <div class="label" id="lbl-last">Last session</div>
         <button class="server" id="btn-last"></button>
         <button class="btn btn-primary" id="btn-connect-last">Connect</button>
       </div>
@@ -211,20 +245,82 @@
 
     <div class="section" id="sec-notfound">
       <div class="card">
-        <div class="label">No server found</div>
-        <div class="muted">Ensure app.py is running (port 47821).</div>
+        <div class="label" id="lbl-notfound">No server found</div>
+        <div class="muted" id="lbl-nf-hint">Ensure ZipZapper server is running (port 47821).</div>
         <div class="input-row">
-          <input class="ip" id="ip-nf" placeholder="192.168.1.100" />
+          <input class="ip" id="ip-nf" placeholder="192.168.1.100 or 127.0.0.1" />
           <button class="go" id="go-nf">Go</button>
         </div>
       </div>
       <button class="btn" id="btn-retry-nf">Scan again</button>
+    </div>
+
+    <div class="utils">
+      <button class="util-btn" id="btn-lang">EN / RU</button>
+      <button class="util-btn" id="btn-theme">Theme</button>
+      <button class="util-btn" id="btn-lite">Lite Mode</button>
     </div>
   </div>
 
   <script>
     const sections = ["home", "last", "scanning", "results", "notfound"];
     let lastUrl = null;
+    const I18N = {
+      en: {
+        sub: "Local Hub", connect: "Connect", scan: "Scan network", go: "Go",
+        last: "Last session", connectBtn: "Connect", scanOther: "Scan other servers",
+        scanning: "Scanning network...", foundOne: "Server found", foundMany: "Servers found",
+        scanAgain: "Scan again", nf: "No server found", nfHint: "Ensure ZipZapper server is running (port 47821).",
+        dark: "Theme: Dark", amoled: "Theme: AMOLED", light: "Theme: Light"
+      },
+      ru: {
+        sub: "Локальный хаб", connect: "Подключение", scan: "Найти сервер в сети", go: "Войти",
+        last: "Прошлая сессия", connectBtn: "Подключиться", scanOther: "Найти другой сервер",
+        scanning: "Поиск серверов...", foundOne: "Найден сервер", foundMany: "Найдено серверов",
+        scanAgain: "Искать снова", nf: "Сервер не найден", nfHint: "Убедитесь, что сервер ZipZapper запущен (порт 47821).",
+        dark: "Тема: Тёмная", amoled: "Тема: AMOLED", light: "Тема: Светлая"
+      }
+    };
+
+    function getLang() {
+      return localStorage.getItem("lang") === "ru" ? "ru" : "en";
+    }
+
+    function getTheme() {
+      const th = localStorage.getItem("theme") || "dark";
+      return (th === "light" || th === "amoled") ? th : "dark";
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function applyUi() {
+      const d = I18N[getLang()];
+      const th = getTheme();
+      document.documentElement.lang = getLang();
+      document.documentElement.classList.toggle("light-mode", th === "light");
+      document.documentElement.classList.toggle("amoled-mode", th === "amoled");
+      document.getElementById("lbl-sub").textContent = d.sub;
+      document.getElementById("lbl-connect").textContent = d.connect;
+      document.getElementById("btn-scan-home").textContent = d.scan;
+      document.getElementById("go-home").textContent = d.go;
+      document.getElementById("lbl-last").textContent = d.last;
+      document.getElementById("btn-connect-last").textContent = d.connectBtn;
+      document.getElementById("btn-scan-last").textContent = d.scanOther;
+      document.getElementById("btn-retry-results").textContent = d.scanAgain;
+      document.getElementById("lbl-notfound").textContent = d.nf;
+      document.getElementById("lbl-nf-hint").textContent = d.nfHint;
+      document.getElementById("go-nf").textContent = d.go;
+      document.getElementById("btn-retry-nf").textContent = d.scanAgain;
+      document.getElementById("btn-theme").textContent = d[th];
+      document.getElementById("btn-lang").textContent = getLang().toUpperCase();
+      const lite = localStorage.getItem("lite_mode") === "1";
+      document.documentElement.classList.toggle("lite-mode", lite);
+      document.getElementById("btn-lite").textContent = getLang() === "ru"
+        ? (lite ? "Слабые устр.: ВКЛ" : "Слабые устр.")
+        : (lite ? "Lite: ON" : "Lite Mode");
+    }
 
     function show(name) {
       sections.forEach((s) => {
@@ -237,18 +333,20 @@
       const el = document.getElementById(inputId);
       const raw = (el.value || "").trim();
       if (!raw) return;
-      const ip = raw.replace(/^https?:\/\//, "").replace(/:\d+$/, "").replace(/\/$/, "");
+      const ip = raw.replace(/^https?:\/\//, "").replace(/\/$/, "");
       if (!ip) return;
       window.ZZDesktop.connectManual(ip);
     }
 
     function setProgress(pct) {
+      const d = I18N[getLang()];
       document.getElementById("progress").style.width = pct + "%";
       document.getElementById("progress-text").textContent = pct + "%";
-      document.getElementById("scan-label").textContent = "Scanning network... " + pct + "%";
+      document.getElementById("scan-label").textContent = d.scanning + " " + pct + "%";
     }
 
     window.ZZDesktop.onEvent((evt) => {
+      const d = I18N[getLang()];
       if (evt.type === "set-state") {
         show(evt.state);
       } else if (evt.type === "show-last-server") {
@@ -262,23 +360,18 @@
         list.innerHTML = "";
         const servers = evt.servers || [];
         document.getElementById("results-title").textContent =
-          servers.length === 1 ? "Server found" : `Servers found (${servers.length})`;
-        function hubMeta(item) {
-          if (!item || typeof item !== "object") return "";
-          const osName = item.os || "?";
-          const on = item.users_online != null ? item.users_online : "?";
-          const total = item.users_total != null ? item.users_total : "?";
-          return `${osName} · ${on}/${total}`;
-        }
+          servers.length === 1 ? d.foundOne : `${d.foundMany} (${servers.length})`;
         servers.forEach((item) => {
           const url = typeof item === "string" ? item : item.url;
-          const host = url.replace(/^https?:\/\//, "").replace(/:\d+\/?$/, "");
-          const meta = hubMeta(typeof item === "object" ? item : null);
+          const host = String(url || "").replace(/^https?:\/\//, "").replace(/:\d+\/?$/, "");
+          const meta = (item && typeof item === "object")
+            ? `${item.os || "?"} · ${item.users_online ?? "?"}/${item.users_total ?? "?"}`
+            : "";
           const btn = document.createElement("button");
           btn.className = "server";
           btn.innerHTML = meta
-            ? `${host} <span class="dim">· ${meta}</span>`
-            : host;
+            ? `${escapeHtml(host)} <span class="dim">· ${escapeHtml(meta)}</span>`
+            : escapeHtml(host);
           btn.onclick = () => window.ZZDesktop.connect(url);
           list.appendChild(btn);
         });
@@ -294,6 +387,20 @@
     document.getElementById("go-nf").onclick = () => connectManualFrom("ip-nf");
     document.getElementById("btn-last").onclick = () => lastUrl && window.ZZDesktop.connect(lastUrl);
     document.getElementById("btn-connect-last").onclick = () => lastUrl && window.ZZDesktop.connect(lastUrl);
+    document.getElementById("btn-lang").onclick = () => {
+      localStorage.setItem("lang", getLang() === "ru" ? "en" : "ru");
+      applyUi();
+    };
+    document.getElementById("btn-theme").onclick = () => {
+      const cur = getTheme();
+      const next = cur === "dark" ? "amoled" : (cur === "amoled" ? "light" : "dark");
+      localStorage.setItem("theme", next);
+      applyUi();
+    };
+    document.getElementById("btn-lite").onclick = () => {
+      localStorage.setItem("lite_mode", localStorage.getItem("lite_mode") === "1" ? "0" : "1");
+      applyUi();
+    };
 
     document.getElementById("ip-home").addEventListener("keydown", (e) => {
       if (e.key === "Enter") connectManualFrom("ip-home");
@@ -302,6 +409,7 @@
       if (e.key === "Enter") connectManualFrom("ip-nf");
     });
 
+    applyUi();
     window.ZZDesktop.pageReady();
   </script>
 </body>

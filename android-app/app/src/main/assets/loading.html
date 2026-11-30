@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ZipZapper</title>
+<script>
+(function() {
+  var th = localStorage.getItem('theme') || 'dark';
+  if (th === 'light') document.documentElement.classList.add('light-mode');
+  else if (th === 'amoled') document.documentElement.classList.add('amoled-mode');
+  if (localStorage.getItem('lite_mode') === '1') document.documentElement.classList.add('lite-mode');
+})();
+</script>
 <style>
 :root {
   --bg:      #020305;
@@ -17,6 +25,31 @@
   --text:    #e2e8f0;
   --dim:     #64748b;
 }
+:root.amoled-mode {
+  --bg:      #000000;
+  --panel:   #050507;
+  --panel2:  #09090d;
+  --border:  rgba(255,255,255,0.11);
+  --text:    #f1f5f9;
+  --dim:     #71717a;
+}
+:root.light-mode {
+  --bg:      #f1f5f9;
+  --panel:   #ffffff;
+  --panel2:  #f8fafc;
+  --accent:  #2563eb;
+  --accent2: #1d4ed8;
+  --border:  rgba(0,0,0,0.1);
+  --text:    #0f172a;
+  --dim:     #475569;
+}
+:root.amoled-mode .glow, :root.lite-mode .glow { display: none !important; }
+:root.light-mode .server-row .srv-line { color: var(--text); }
+:root.light-mode .btn-ghost { background: rgba(15,23,42,.04); border-color: var(--border); }
+:root.light-mode .btn-ghost:hover { background: rgba(15,23,42,.08); border-color: rgba(15,23,42,.18); }
+:root.light-mode .progress-wrap { background: rgba(15,23,42,.1); }
+:root.light-mode .info-box.warn { background: rgba(239,68,68,.09); border-color: rgba(220,38,38,.25); color: #b91c1c; }
+:root.light-mode .info-box.info { background: rgba(37,99,235,.08); border-color: rgba(37,99,235,.22); color: #1d4ed8; }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
 html, body {
@@ -28,7 +61,7 @@ html, body {
   -webkit-user-select: none; user-select: none;
 }
 
-/* ── ambient glow ── */
+
 .glow {
   position: fixed; z-index: 0; pointer-events: none;
   width: 80vw; height: 80vw; min-width: 280px; min-height: 280px;
@@ -42,7 +75,7 @@ html, body {
   to   { opacity:1;  transform:translate(-50%,-50%) scale(1.15); }
 }
 
-/* ── scroll container ── */
+
 .page {
   position: relative; z-index: 1;
   height: 100dvh; height: 100vh;
@@ -52,7 +85,7 @@ html, body {
   padding-top: max(env(safe-area-inset-top, 0px), 0px);
 }
 
-/* ── logo block ── */
+
 .hero {
   display: flex; flex-direction: column; align-items: center;
   padding: 48px 0 32px; flex-shrink: 0;
@@ -69,27 +102,27 @@ html, body {
 .logo-ring svg { width: 44px; height: 44px; filter: drop-shadow(0 2px 10px rgba(59,130,246,.45)); }
 .logo-name {
   font-size: 2.1rem; font-weight: 900; letter-spacing: -.5px;
-  background: linear-gradient(135deg,#e2e8f0 0%,#64748b 100%);
+  background: linear-gradient(135deg, var(--text) 0%, var(--dim) 100%);
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
 }
 .logo-tagline { font-size: .75rem; color: var(--dim); font-weight: 500; letter-spacing: .6px; text-transform: uppercase; margin-top: 4px; }
 
-/* ── sections ── */
+
 .section { display: none; width: 100%; max-width: 360px; flex-direction: column; align-items: center; gap: 14px; animation: fadeUp .3s ease; }
 .section.active { display: flex; }
 @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
 
-/* ── card ── */
+
 .card {
   width: 100%; background: var(--panel);
   border: 1px solid var(--border); border-radius: 20px;
   padding: 20px; display: flex; flex-direction: column; gap: 14px;
 }
 
-/* ── label ── */
+
 .label { font-size: .72rem; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: .5px; align-self: flex-start; }
 
-/* ── buttons ── */
+
 .btn {
   width: 100%; min-height: 48px; border-radius: 14px;
   font-size: .92rem; font-weight: 700; font-family: inherit;
@@ -106,7 +139,7 @@ html, body {
 .btn-accent-ghost:hover { background: rgba(59,130,246,.14); }
 .btn-sm { min-height: 40px; font-size: .82rem; border-radius: 11px; padding: 0 16px; width: auto; }
 
-/* ── server row ── */
+
 .server-row {
   width: 100%; display: flex; align-items: center; gap: 12px;
   background: var(--panel2); border: 1px solid var(--border); border-radius: 14px;
@@ -123,7 +156,7 @@ html, body {
 }
 .server-row .srv-line .srv-dim { color: var(--dim); font-weight: 600; }
 
-/* ── progress ── */
+
 .progress-wrap { width: 100%; height: 5px; background: rgba(255,255,255,.05); border-radius: 99px; overflow: hidden; }
 .progress-fill { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), #60a5fa); transition: width .25s ease; box-shadow: 0 0 8px rgba(59,130,246,.5); }
 .status-row { display: flex; align-items: center; gap: 10px; font-size: .88rem; color: var(--dim); font-weight: 500; }
@@ -131,7 +164,7 @@ html, body {
 @keyframes spin { to { transform:rotate(360deg); } }
 .pct { font-size: .72rem; color: var(--dim); font-weight: 700; align-self: flex-end; }
 
-/* ── IP input ── */
+
 .input-row { display: flex; gap: 8px; width: 100%; }
 .ip-input {
   flex: 1; background: var(--panel2); border: 1px solid var(--border); border-radius: 12px;
@@ -142,7 +175,7 @@ html, body {
 .ip-input::placeholder { color: var(--dim); }
 .ip-input:focus { border-color: rgba(59,130,246,.55); box-shadow: 0 0 0 3px rgba(59,130,246,.1); }
 
-/* ── go btn ── */
+
 .go-btn {
   background: var(--accent); border: none; border-radius: 12px; color: #fff;
   padding: 0 18px; font-weight: 700; font-size: .9rem; cursor: pointer;
@@ -152,18 +185,18 @@ html, body {
 .go-btn:hover  { background: var(--accent2); }
 .go-btn:active { transform: scale(.97); }
 
-/* ── info box ── */
+
 .info-box { width: 100%; border-radius: 12px; padding: 12px 16px; font-size: .8rem; line-height: 1.55; }
 .info-box.warn  { background: rgba(239,68,68,.07); border: 1px solid rgba(239,68,68,.18); color: #fca5a5; }
 .info-box.info  { background: rgba(59,130,246,.07); border: 1px solid rgba(59,130,246,.18); color: #93c5fd; }
 .info-box strong { display: block; margin-bottom: 3px; font-weight: 700; }
 .info-box.mt-12 { margin-top: 12px; }
 
-/* ── divider ── */
+
 .divider { width:100%; display:flex; align-items:center; gap:10px; font-size:.7rem; color:var(--dim); font-weight:600; }
 .divider::before,.divider::after { content:''; flex:1; height:1px; background:var(--border); }
 
-/* ── server list ── */
+
 .server-list { width: 100%; display: flex; flex-direction: column; gap: 8px; }
 </style>
 </head>
@@ -173,7 +206,7 @@ html, body {
 
 <div class="page">
 
-  <!-- ── Logo (always visible) ── -->
+
   <div class="hero">
     <div class="logo-ring">
       <svg viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2.2"
@@ -185,7 +218,7 @@ html, body {
     <div class="logo-tagline">Secure Hub</div>
   </div>
 
-  <!-- ══ STATE: home — first launch, no prior server ══ -->
+
   <div class="section" id="sec-home">
     <div class="card">
       <div class="label">Connect to server</div>
@@ -214,7 +247,7 @@ html, body {
     </div>
   </div>
 
-  <!-- ══ STATE: last — known server from previous session ══ -->
+
   <div class="section" id="sec-last">
     <div class="card">
       <div class="label">Last session</div>
@@ -251,7 +284,7 @@ html, body {
     </div>
   </div>
 
-  <!-- ══ STATE: connecting to chosen server ══ -->
+
   <div class="section" id="sec-connecting">
     <div class="card">
       <div class="status-row">
@@ -266,7 +299,7 @@ html, body {
     </div>
   </div>
 
-  <!-- ══ STATE: connect failed ══ -->
+
   <div class="section" id="sec-error">
     <div class="info-box warn">
       <strong>Could not connect</strong>
@@ -276,7 +309,7 @@ html, body {
     <button class="btn btn-ghost" onclick="showOnly('home')">Enter IP manually</button>
   </div>
 
-  <!-- ══ STATE: scanning ══ -->
+
   <div class="section" id="sec-scanning">
     <div class="card">
       <div class="status-row">
@@ -288,7 +321,7 @@ html, body {
     </div>
   </div>
 
-  <!-- ══ STATE: results — servers found ══ -->
+
   <div class="section" id="sec-results">
     <div class="label" id="results-label">Servers found</div>
     <div class="server-list" id="server-list"></div>
@@ -301,7 +334,7 @@ html, body {
     </button>
   </div>
 
-  <!-- ══ STATE: not found ══ -->
+
   <div class="section" id="sec-notfound">
     <div class="info-box warn">
       <strong>No server found</strong>
@@ -332,13 +365,18 @@ html, body {
     </button>
   </div>
 
-</div><!-- .page -->
+  <div style="margin-top:20px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+    <button class="btn btn-ghost btn-sm" id="zz-theme-btn" onclick="cycleLoadingTheme()">Theme</button>
+    <button class="btn btn-ghost btn-sm" id="zz-lite-btn" onclick="toggleLoadingLite()">Lite Mode</button>
+  </div>
+
+</div>
 
 <script>
-// ── State data ─────────────────────────────────────────────────────────────
+
 var _lastUrl = null;
 
-// ── State machine ──────────────────────────────────────────────────────────
+
 var ALL_SECS = ['home','last','connecting','error','scanning','results','notfound'];
 
 function showOnly(id) {
@@ -346,25 +384,25 @@ function showOnly(id) {
     var el = document.getElementById('sec-' + s);
     if (el) {
       el.classList.toggle('active', s === id);
-      // Re-trigger animation
+
       if (s === id) { el.style.animation='none'; el.getBoundingClientRect(); el.style.animation=''; }
     }
   });
 }
 
-// Called by Android: show home or last-server screen
+
 function zzSetState(state) {
   showOnly(state);
 }
 
-// Called by Android: show last-known server as suggestion
+
 function zzShowLastServer(url, ip) {
   _lastUrl = url;
   document.getElementById('last-ip').textContent = ip || url;
   showOnly('last');
 }
 
-// Called by Android: show target host while connecting
+
 function zzSetConnectTarget(host) {
   var el = document.getElementById('connect-host');
   if (el) el.textContent = host || '—';
@@ -372,21 +410,21 @@ function zzSetConnectTarget(host) {
   if (lbl) lbl.textContent = 'Connecting to ' + (host || 'server') + '…';
 }
 
-// Called by Android: connection failed — show message and retry options
+
 function zzConnectFailed(msg) {
   var el = document.getElementById('error-msg');
   if (el) el.textContent = msg || 'Could not reach the server';
   showOnly('error');
 }
 
-// Called by Android: scan could not start (no Wi‑Fi / internal error)
+
 function zzSetScanError(msg) {
   var el = document.getElementById('error-msg');
   if (el) el.textContent = msg || 'Scan failed. Connect to Wi‑Fi and try again.';
   showOnly('error');
 }
 
-// Called by Android: update scan progress bar (0-100)
+
 function zzSetProgress(pct) {
   var fill  = document.getElementById('prog-fill');
   var label = document.getElementById('prog-pct');
@@ -404,7 +442,7 @@ function formatHubMeta(item) {
   return os + ' · ' + on + '/' + total;
 }
 
-// Called by Android: show found servers list
+
 function zzShowServers(servers) {
   var list = document.getElementById('server-list');
   var lbl  = document.getElementById('results-label');
@@ -431,7 +469,7 @@ function zzShowServers(servers) {
   showOnly('results');
 }
 
-// ── User actions ───────────────────────────────────────────────────────────
+
 function doConnectLast() {
   if (_lastUrl && window.ZZBridge) ZZBridge.connect(_lastUrl);
 }
@@ -456,7 +494,7 @@ function doManual(inputId) {
   if (window.ZZBridge) ZZBridge.connectManual(ip);
 }
 
-// ── Helpers ────────────────────────────────────────────────────────────────
+
 function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
 function shake(el) {
@@ -465,7 +503,34 @@ function shake(el) {
   el.style.animation = 'shake .4s ease';
 }
 
+function refreshLoadingControls() {
+  var th = localStorage.getItem('theme') || 'dark';
+  if (th !== 'light' && th !== 'amoled') th = 'dark';
+  document.documentElement.classList.toggle('light-mode', th === 'light');
+  document.documentElement.classList.toggle('amoled-mode', th === 'amoled');
+  var lite = localStorage.getItem('lite_mode') === '1';
+  document.documentElement.classList.toggle('lite-mode', lite);
+  var tb = document.getElementById('zz-theme-btn');
+  if (tb) tb.textContent = 'Theme: ' + (th === 'amoled' ? 'AMOLED' : (th === 'light' ? 'Light' : 'Dark'));
+  var lb = document.getElementById('zz-lite-btn');
+  if (lb) lb.textContent = lite ? 'Lite: ON' : 'Lite Mode';
+}
+
+function cycleLoadingTheme() {
+  var cur = localStorage.getItem('theme') || 'dark';
+  var next = cur === 'dark' ? 'amoled' : (cur === 'amoled' ? 'light' : 'dark');
+  localStorage.setItem('theme', next);
+  refreshLoadingControls();
+}
+
+function toggleLoadingLite() {
+  var next = localStorage.getItem('lite_mode') === '1' ? '0' : '1';
+  localStorage.setItem('lite_mode', next);
+  refreshLoadingControls();
+}
+
 function zzBootDiscovery() {
+  refreshLoadingControls();
   if (window.ZZBridge) {
     ZZBridge.pageReady();
   } else {
@@ -478,7 +543,7 @@ function zzEnsureVisibleState() {
   if (!active) zzBootDiscovery();
 }
 
-// ── Boot: tell Android the page is ready ──────────────────────────────────
+
 window.addEventListener('load', zzBootDiscovery);
 window.addEventListener('pageshow', function(e) {
   if (e.persisted) zzBootDiscovery();

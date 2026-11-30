@@ -1,10 +1,13 @@
 {
   "name": "zipzapper-desktop-webview",
-  "version": "1.0.0",
-  "description": "Native desktop WebView shell for ZipZapper",
+  "version": "1.1.0",
+  "description": "Cross-platform desktop WebView shell for ZipZapper (Windows, Linux, macOS)",
   "main": "src/main/main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "start:windows": "electron .",
+    "start:linux": "electron . --ozone-platform-hint=auto",
+    "start:macos": "electron ."
   },
   "author": "ZipZapper",
   "license": "MIT",

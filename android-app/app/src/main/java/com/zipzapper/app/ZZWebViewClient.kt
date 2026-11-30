@@ -13,10 +13,7 @@ import java.security.MessageDigest
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 
-/**
- * WebViewClient that implements TOFU (Trust-On-First-Use) for self-signed
- * SSL certificates.
- */
+
 class ZZWebViewClient(
     private val certManager: CertManager,
     private val getAllowedHost: () -> String?,

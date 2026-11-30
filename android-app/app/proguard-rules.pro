@@ -1,4 +1,3 @@
-# Keep WebView JS interface methods (must not be obfuscated)
 -keepclassmembers class com.zipzapper.app.MainActivity$JsBridge {
     @android.webkit.JavascriptInterface <methods>;
 }

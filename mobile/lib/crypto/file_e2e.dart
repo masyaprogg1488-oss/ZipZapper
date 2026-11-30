@@ -1,53 +1,31 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class FileE2E {
   static const _storage = FlutterSecureStorage();
-  static const _saltKey = 'zipzapper_master_salt';
-  static const _saltKeyLegacy = 'localdrive_master_salt';
-  static const _fpKey = 'zipzapper_cert_fp';
-  static const _fpKeyLegacy = 'localdrive_cert_fp';
+  static const _fpPrefix = 'zipzapper_cert_fp::';
+  static const _fpKeyLegacy = 'zipzapper_cert_fp';
 
-  static Future<SecretKey> deriveMasterKey(String password, List<int> salt) async {
-    final algo = Pbkdf2(
-      macAlgorithm: Hmac.sha256(),
-      iterations: 600000,
-      bits: 256,
-    );
-    return algo.deriveKeyFromPassword(
-      password: password,
-      nonce: salt,
-      desiredKeyLength: 32,
-    );
+  static Uint8List secureRandomBytes(int length) {
+    final rng = Random.secure();
+    return Uint8List.fromList(List<int>.generate(length, (_) => rng.nextInt(256)));
   }
 
-  static Future<List<int>> getOrCreateSalt() async {
-    var existing = await _storage.read(key: _saltKey);
-    if (existing == null) existing = await _storage.read(key: _saltKeyLegacy);
-    if (existing != null) return base64Decode(existing);
-    final salt = List<int>.generate(16, (_) => 0);
-    for (var i = 0; i < 16; i++) {
-      salt[i] = DateTime.now().microsecondsSinceEpoch.hashCode & 0xff;
-    }
-    await _storage.write(key: _saltKey, value: base64Encode(salt));
-    return salt;
+  static Future<SecretKey> importVaultKeyB64(String keyB64) async {
+    return SecretKey(base64Decode(keyB64));
   }
 
-  static Future<SecretKey> unlockMasterKey(String password) async {
-    final salt = await getOrCreateSalt();
-    return deriveMasterKey(password, salt);
-  }
-
-  static Future<String?> getPinnedFingerprint() async {
-    var fp = await _storage.read(key: _fpKey);
+  static Future<String?> getPinnedFingerprint(String host) async {
+    var fp = await _storage.read(key: '$_fpPrefix$host');
     fp ??= await _storage.read(key: _fpKeyLegacy);
     return fp;
   }
 
-  static Future<void> pinFingerprint(String fp) =>
-      _storage.write(key: _fpKey, value: fp);
+  static Future<void> pinFingerprint(String host, String fp) =>
+      _storage.write(key: '$_fpPrefix$host', value: fp);
 
   static Future<SecretKey> generateFileKey() async {
     final algo = AesGcm.with256bits();
@@ -60,7 +38,7 @@ class FileE2E {
     Uint8List plaintext,
   ) async {
     final algo = AesGcm.with256bits();
-    final iv = algo.newNonce();
+    final iv = secureRandomBytes(12);
     final aad = utf8.encode(chunkIndex.toString());
     final box = await algo.encrypt(
       plaintext,
@@ -84,9 +62,10 @@ class FileE2E {
     String fileName,
     SecretKey fileKey,
     int chunkSize,
+    int plainSize,
   ) async {
     final algo = AesGcm.with256bits();
-    final nameIv = algo.newNonce();
+    final nameIv = secureRandomBytes(12);
     final nameBox = await algo.encrypt(
       utf8.encode(fileName),
       secretKey: masterKey,
@@ -94,16 +73,20 @@ class FileE2E {
     );
     final encName = '${base64Encode(nameIv)}:${base64Encode(nameBox.concatenation())}';
 
-    final wrapIv = algo.newNonce();
+    final wrapIv = secureRandomBytes(12);
     final rawFileKey = await fileKey.extractBytes();
     final wrapBox = await algo.encrypt(
       rawFileKey,
       secretKey: masterKey,
       nonce: wrapIv,
     );
+    final totalChunks = plainSize <= 0 ? 1 : ((plainSize + chunkSize - 1) ~/ chunkSize);
     return {
       'v': 1,
       'chunk_size': chunkSize,
+      'slot_size': chunkSize + 28,
+      'total_chunks': totalChunks,
+      'plain_size': plainSize,
       'enc_name': encName,
       'wrapped_key': {
         'iv': base64Encode(wrapIv),
