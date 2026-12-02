@@ -45,7 +45,7 @@
 | **Мессенджер и звонки** | Общий чат + ЛС, эфемерные вложения чата (автоочистка 30 дней отдельно от облака), превью архивов/торрентов/кода со сворачиваемыми папками, статус «печатает» и живые счётчики непрочитанных, кнопка перехода к новым сообщениям и голосовые звонки WebRTC |
 | **Максимальная защита без Docker** | Шифрованное локальное хранилище сессий (`Fernet + HMAC`, права `icacls` / `0600`), защита от регистрации логинов-двойников, баны по IP, автоподбор лимитов под железо (`minimal_safe` -> `extreme_server`), квота `15 ГБ` (и безлимит), анти-zip-бомб/SFX/полиглот-щит, исключения Defender и **VirusTotal** (`<= 200 МБ`) |
 | **Единый UX на всех страницах** | Темы **Тёмная**, **AMOLED** (`#000000`) и **Светлая**, **Режим для слабых устройств**, **RU / EN**, единые плавные боковые панели, тонкие кроссбраузерные скроллбары и синхронизированный со скроллом 3D-эффект карточек |
-| **Все платформы** | Автозапуск одной командой для **Windows**, **Linux**, **macOS** и **Android (Termux)**; веб-PWA клиент (браузер/iOS/Android/Desktop) и Flutter-клиент ([`mobile/`](mobile/)) для **Android / iOS** |
+| **Все платформы** | Автозапуск одной командой для **Windows**, **Linux**, **macOS** и **Android (Termux)**; клиенты для **Desktop (Electron)**, **Android (WebView)** и **Android / iOS (Flutter)** + Safari PWA |
 
 ---
 
@@ -139,11 +139,26 @@
 
 ## Нативные и мобильные клиенты
 
-### 1. Веб-интерфейс и PWA — Windows, Linux, macOS, Android и iOS
+### 1. Desktop-клиент — Windows, Linux и macOS ([`desktop-webview-app/`](desktop-webview-app/))
 
-Основной клиент работает прямо в браузере (Chrome, Safari, Firefox, Edge) по `https://<IP>:47821` и поддерживается на любой ОС, включая добавление на главный экран (**PWA**) на **iPhone** и **Android** без установки сторонних приложений.
+Нативная оболочка на Electron без браузерных панелей: автопоиск хаба по всем подсетям LAN/Tailscale/VPN (порты `47821` и `5000`), системное меню и хоткеи `Cmd+C/V/A/Q` на macOS, TOFU-пиннинг DER X.509 SHA-256 и SPKI отпечатка сертификата. Сборка portable `.exe` под Windows: `desktop-webview-app/build-win-exe.ps1`.
 
-### 2. Кроссплатформенный Flutter-клиент — Android и iOS ([`mobile/`](mobile/))
+```bash
+cd desktop-webview-app
+npm install
+npm start
+```
+
+Подробнее: [`desktop-webview-app/README.md`](desktop-webview-app/README.md).
+
+### 2. Android WebView-клиент ([`android-app/`](android-app/))
+
+Лёгкое Kotlin-приложение с быстрым параллельным сканером Wi‑Fi/VPN, автоматическим TOFU + SPKI-пиннингом самоподписанного TLS (без окон ошибок SSL), поддержкой камеры, микрофона и выбора файлов, корректной навигацией кнопкой «Назад» и темами Dark / AMOLED / Light.
+
+- Сборка через Android Studio (`Open -> android-app/`) или `./gradlew assembleRelease`.
+- Подробнее: [`android-app/README.md`](android-app/README.md).
+
+### 3. Кроссплатформенный Flutter-клиент — Android и iOS ([`mobile/`](mobile/))
 
 Лёгкая заготовка нативного клиента на Flutter для **Android** и **iOS** (включая [`mobile/ios/Runner/Info.plist`](mobile/ios/Runner/Info.plist)): поиск сервера через mDNS и сканирование подсети на порту `47821`, синхронный пиннинг SHA-256 сертификата (RFC 6234), совместимое AES-256-GCM шифрование общего хранилища, оба режима входа (`login` и `password`), темы Dark / AMOLED / Light и упрощённый режим.
 
@@ -312,6 +327,8 @@ ZipZapper/
 │   ├── chat.html               # Мессенджер реального времени и звонки WebRTC
 │   ├── security.html           # Центр безопасности: сессии, 2FA, доверенные устройства
 │   └── login.html              # Страница входа / регистрации и проверки отпечатка TLS
+├── desktop-webview-app/        # Нативный Electron-клиент (Windows, Linux, macOS)
+├── android-app/                # Нативный Android WebView-клиент (Kotlin)
 ├── mobile/                     # Мобильный Flutter-клиент (Android и iOS)
 ├── scripts/
 │   ├── install-windows.ps1     # Фоновый запуск Docker/Redis для Windows

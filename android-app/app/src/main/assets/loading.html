@@ -2,263 +2,562 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>ZipZapper</title>
 <script>
 (function() {
-  var th = localStorage.getItem('theme') || 'dark';
-  if (th === 'light') document.documentElement.classList.add('light-mode');
-  else if (th === 'amoled') document.documentElement.classList.add('amoled-mode');
-  if (localStorage.getItem('lite_mode') === '1') document.documentElement.classList.add('lite-mode');
+  try {
+    var lang = localStorage.getItem('lang') || 'en';
+    if (!localStorage.getItem('lang')) localStorage.setItem('lang', lang);
+    document.documentElement.lang = lang === 'ru' ? 'ru' : 'en';
+    var th = localStorage.getItem('theme') || 'dark';
+    if (th === 'light') document.documentElement.classList.add('light-mode');
+    else if (th === 'amoled') document.documentElement.classList.add('amoled-mode');
+    if (localStorage.getItem('lite_mode') === '1') document.documentElement.classList.add('lite-mode');
+  } catch (e) {}
 })();
 </script>
 <style>
 :root {
-  --bg:      #020305;
-  --panel:   #0b1018;
-  --panel2:  #0f1520;
+  color-scheme: dark;
+  --bg:      #05070a;
+  --panel:   rgba(11, 17, 32, 0.75);
+  --panel-solid: #0c1118;
+  --card2:   rgba(128, 128, 128, 0.06);
   --accent:  #3b82f6;
-  --accent2: #2563eb;
+  --accent-glow: rgba(59, 130, 246, 0.35);
   --success: #10b981;
   --del:     #ef4444;
-  --border:  rgba(255,255,255,0.08);
+  --border:  rgba(255, 255, 255, 0.08);
   --text:    #e2e8f0;
   --dim:     #64748b;
 }
 :root.amoled-mode {
   --bg:      #000000;
-  --panel:   #050507;
-  --panel2:  #09090d;
-  --border:  rgba(255,255,255,0.11);
+  --panel:   rgba(8, 8, 10, 0.94);
+  --panel-solid: #050507;
+  --card2:   rgba(255, 255, 255, 0.04);
+  --border:  rgba(255, 255, 255, 0.11);
   --text:    #f1f5f9;
   --dim:     #71717a;
 }
 :root.light-mode {
-  --bg:      #f1f5f9;
-  --panel:   #ffffff;
-  --panel2:  #f8fafc;
+  color-scheme: light;
+  --bg:      #f3f6fb;
+  --panel:   rgba(255, 255, 255, 0.92);
+  --panel-solid: #ffffff;
+  --card2:   rgba(15, 23, 42, 0.035);
   --accent:  #2563eb;
-  --accent2: #1d4ed8;
-  --border:  rgba(0,0,0,0.1);
+  --accent-glow: rgba(37, 99, 235, 0.28);
+  --success: #059669;
+  --del:     #dc2626;
+  --border:  rgba(15, 23, 42, 0.1);
   --text:    #0f172a;
   --dim:     #475569;
 }
-:root.amoled-mode .glow, :root.lite-mode .glow { display: none !important; }
-:root.light-mode .server-row .srv-line { color: var(--text); }
-:root.light-mode .btn-ghost { background: rgba(15,23,42,.04); border-color: var(--border); }
-:root.light-mode .btn-ghost:hover { background: rgba(15,23,42,.08); border-color: rgba(15,23,42,.18); }
-:root.light-mode .progress-wrap { background: rgba(15,23,42,.1); }
-:root.light-mode .info-box.warn { background: rgba(239,68,68,.09); border-color: rgba(220,38,38,.25); color: #b91c1c; }
-:root.light-mode .info-box.info { background: rgba(37,99,235,.08); border-color: rgba(37,99,235,.22); color: #1d4ed8; }
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
-html, body {
-  height: 100%; width: 100%;
+*, *::before, *::after { box-sizing: border-box; outline: none; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
   background: var(--bg);
   color: var(--text);
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-  overflow: hidden;
-  -webkit-user-select: none; user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: max(20px, env(safe-area-inset-top, 20px)) 20px max(24px, env(safe-area-inset-bottom, 24px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  position: relative;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background .3s ease, color .3s ease;
 }
 
-
-.glow {
-  position: fixed; z-index: 0; pointer-events: none;
-  width: 80vw; height: 80vw; min-width: 280px; min-height: 280px;
-  top: 42%; left: 50%;
+.ambient-glow {
+  position: fixed;
+  width: 50vw;
+  height: 50vw;
+  min-width: 400px;
+  min-height: 400px;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.15) 0%, rgba(5, 7, 10, 0) 60%);
+  top: 50%;
+  left: 50%;
   transform: translate(-50%, -50%);
-  background: radial-gradient(circle, rgba(59,130,246,0.10) 0%, transparent 65%);
-  animation: ambientPulse 6s ease-in-out infinite alternate;
+  z-index: -1;
+  pointer-events: none;
+  animation: pulseGlow 8s ease-in-out infinite alternate;
 }
-@keyframes ambientPulse {
-  from { opacity:.5; transform:translate(-50%,-50%) scale(1); }
-  to   { opacity:1;  transform:translate(-50%,-50%) scale(1.15); }
+:root.light-mode .ambient-glow {
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.1) 0%, rgba(241, 245, 249, 0) 60%);
 }
-
-
-.page {
-  position: relative; z-index: 1;
-  height: 100dvh; height: 100vh;
-  display: flex; flex-direction: column; align-items: center;
-  overflow-y: auto; overflow-x: hidden;
-  padding: 0 20px calc(24px + env(safe-area-inset-bottom, 0px));
-  padding-top: max(env(safe-area-inset-top, 0px), 0px);
+:root.amoled-mode .ambient-glow,
+:root.lite-mode .ambient-glow { display: none !important; }
+@keyframes pulseGlow {
+  0% { transform: translate(-50%, -50%) scale(0.8); opacity: 0.6; }
+  100% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
 }
 
+.shell {
+  width: 100%;
+  max-width: 420px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: floatUp .55s cubic-bezier(.2, .8, .2, 1) backwards;
+  opacity: 1;
+  transform: none;
+}
+@keyframes floatUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
 
-.hero {
-  display: flex; flex-direction: column; align-items: center;
-  padding: 48px 0 32px; flex-shrink: 0;
+.logo-area {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+  -webkit-user-select: none;
+  user-select: none;
 }
-.logo-ring {
-  width: 80px; height: 80px;
-  background: rgba(59,130,246,0.08);
-  border: 1.5px solid rgba(59,130,246,0.22);
-  border-radius: 24px;
-  display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 8px 32px rgba(59,130,246,0.16), 0 0 0 6px rgba(59,130,246,0.04);
-  margin-bottom: 18px;
+.logo-icon {
+  width: 3rem;
+  height: 3rem;
+  filter: drop-shadow(0 4px 12px rgba(59, 130, 246, 0.3));
+  color: var(--accent);
 }
-.logo-ring svg { width: 44px; height: 44px; filter: drop-shadow(0 2px 10px rgba(59,130,246,.45)); }
-.logo-name {
-  font-size: 2.1rem; font-weight: 900; letter-spacing: -.5px;
+.logo-text {
+  font-weight: 900;
+  font-size: 2.1rem;
+  letter-spacing: -0.5px;
   background: linear-gradient(135deg, var(--text) 0%, var(--dim) 100%);
-  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
 }
-.logo-tagline { font-size: .75rem; color: var(--dim); font-weight: 500; letter-spacing: .6px; text-transform: uppercase; margin-top: 4px; }
 
-
-.section { display: none; width: 100%; max-width: 360px; flex-direction: column; align-items: center; gap: 14px; animation: fadeUp .3s ease; }
-.section.active { display: flex; }
-@keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
-
+.section { display: none; width: 100%; flex-direction: column; align-items: center; gap: 12px; }
+.section.active { display: flex; animation: fadeUp .24s ease forwards; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
 .card {
-  width: 100%; background: var(--panel);
-  border: 1px solid var(--border); border-radius: 20px;
-  padding: 20px; display: flex; flex-direction: column; gap: 14px;
+  width: 100%;
+  background: var(--panel);
+  padding: 32px 26px;
+  border-radius: 28px;
+  border: 1px solid var(--border);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  text-align: center;
+  -webkit-backdrop-filter: blur(25px);
+  backdrop-filter: blur(25px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: background .3s ease, border-color .3s ease, box-shadow .3s ease;
+}
+:root.amoled-mode .card { background: #050507; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9); }
+:root.light-mode .card {
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 1);
+  border-color: rgba(15, 23, 42, 0.08);
 }
 
-
-.label { font-size: .72rem; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: .5px; align-self: flex-start; }
-
+.card-title { font-weight: 700; margin: 0; letter-spacing: -0.3px; font-size: 1.38rem; color: var(--text); }
+.card-sub { margin: -6px 0 4px; font-size: 0.84rem; color: var(--dim); line-height: 1.4; }
+.label { font-size: .74rem; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: .07em; }
 
 .btn {
-  width: 100%; min-height: 48px; border-radius: 14px;
-  font-size: .92rem; font-weight: 700; font-family: inherit;
-  cursor: pointer; transition: background .2s, border-color .2s, transform .12s; outline: none;
-  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
-  border: 1px solid transparent;
+  width: 100%;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: none;
+  font-size: .95rem;
+  font-weight: 700;
+  font-family: inherit;
+  min-height: 46px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  position: relative;
+  overflow: hidden;
+  transition: all .2s cubic-bezier(.22, 1, .36, 1);
 }
-.btn:active { transform: scale(.97); }
-.btn-primary { background: var(--accent); color: #fff; }
-.btn-primary:hover { background: var(--accent2); }
-.btn-ghost  { background: rgba(255,255,255,.04); border-color: var(--border); color: var(--text); }
-.btn-ghost:hover  { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.14); }
-.btn-accent-ghost { background: rgba(59,130,246,.08); border-color: rgba(59,130,246,.22); color: var(--accent); }
-.btn-accent-ghost:hover { background: rgba(59,130,246,.14); }
-.btn-sm { min-height: 40px; font-size: .82rem; border-radius: 11px; padding: 0 16px; width: auto; }
-
+.btn:active { transform: scale(.97); opacity: .9; }
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 10px 24px rgba(59, 130, 246, .25);
+}
+.btn-ghost {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 13px 16px;
+  font-size: .9rem;
+}
+.btn-accent-ghost {
+  background: rgba(59, 130, 246, .1);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, .26);
+  padding: 14px 16px;
+  font-size: .92rem;
+}
+:root.light-mode .btn-accent-ghost {
+  color: var(--accent);
+  background: rgba(37, 99, 235, .08);
+  border-color: rgba(37, 99, 235, .22);
+}
 
 .server-row {
-  width: 100%; display: flex; align-items: center; gap: 12px;
-  background: var(--panel2); border: 1px solid var(--border); border-radius: 14px;
-  padding: 14px 16px; cursor: pointer;
-  transition: border-color .2s, background .2s, transform .12s;
+  width: 100%;
+  background: var(--card2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  cursor: pointer;
   text-align: left;
+  font-family: inherit;
+  transition: border-color .15s, background .15s, transform .12s;
 }
-.server-row:hover  { border-color: rgba(59,130,246,.42); background: rgba(59,130,246,.06); }
-.server-row:active { transform: scale(.98); }
-.server-row .icon-host { color: var(--accent); flex-shrink: 0; }
-.server-row .srv-line {
-  flex: 1; min-width: 0; font-size: .88rem; font-weight: 700;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff;
+.server-row:active { transform: scale(.98); border-color: rgba(59, 130, 246, .45); }
+.server-row svg.icon-host { flex-shrink: 0; color: var(--accent); }
+.srv-line { flex: 1; min-width: 0; font-size: .92rem; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srv-dim  { font-weight: 500; color: var(--dim); font-size: .82rem; }
+.server-row .icon-arrow { flex-shrink: 0; color: var(--dim); opacity: .7; }
+
+.status-row { display: flex; align-items: center; justify-content: center; gap: 11px; font-size: .94rem; font-weight: 600; color: var(--text); }
+.spinner {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2.5px solid rgba(59, 130, 246, .2);
+  border-top-color: var(--accent);
+  animation: spin .75s linear infinite;
 }
-.server-row .srv-line .srv-dim { color: var(--dim); font-weight: 600; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
+.progress-wrap { width: 100%; height: 6px; border-radius: 99px; background: rgba(128, 128, 128, .16); overflow: hidden; }
+.progress-fill {
+  height: 100%;
+  border-radius: 99px;
+  width: 0%;
+  background: linear-gradient(90deg, #2563eb, #60a5fa);
+  box-shadow: 0 0 8px rgba(59, 130, 246, .55);
+  transition: width .28s ease;
+}
+.pct { font-size: .78rem; color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
 
-.progress-wrap { width: 100%; height: 5px; background: rgba(255,255,255,.05); border-radius: 99px; overflow: hidden; }
-.progress-fill { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), #60a5fa); transition: width .25s ease; box-shadow: 0 0 8px rgba(59,130,246,.5); }
-.status-row { display: flex; align-items: center; gap: 10px; font-size: .88rem; color: var(--dim); font-weight: 500; }
-.spinner { width: 18px; height: 18px; border: 2px solid rgba(59,130,246,.2); border-top-color: var(--accent); border-radius: 50%; animation: spin .85s linear infinite; flex-shrink: 0; }
-@keyframes spin { to { transform:rotate(360deg); } }
-.pct { font-size: .72rem; color: var(--dim); font-weight: 700; align-self: flex-end; }
-
-
-.input-row { display: flex; gap: 8px; width: 100%; }
+.input-row { width: 100%; display: flex; gap: 8px; }
 .ip-input {
-  flex: 1; background: var(--panel2); border: 1px solid var(--border); border-radius: 12px;
-  padding: 12px 14px; color: var(--text); font-size: .9rem; font-family: inherit;
-  outline: none; transition: border-color .2s;
-  -webkit-user-select: text; user-select: text;
+  flex: 1;
+  min-width: 0;
+  background: var(--card2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 15px 18px;
+  font-size: 16px;
+  font-family: inherit;
+  color: var(--text);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, .05);
+  transition: all .22s ease;
+  -webkit-user-select: text;
+  user-select: text;
 }
-.ip-input::placeholder { color: var(--dim); }
-.ip-input:focus { border-color: rgba(59,130,246,.55); box-shadow: 0 0 0 3px rgba(59,130,246,.1); }
-
+.ip-input:focus {
+  border-color: rgba(59, 130, 246, .6);
+  background: rgba(59, 130, 246, .05);
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, .1), inset 0 2px 4px rgba(0, 0, 0, .05);
+}
+.ip-input::placeholder { color: var(--dim); transition: color .2s; }
+.ip-input:focus::placeholder { color: transparent; }
+:root.light-mode .ip-input {
+  background: rgba(15, 23, 42, .035);
+  border-color: rgba(15, 23, 42, .12);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, .04);
+}
+:root.light-mode .ip-input:focus {
+  background: #ffffff;
+  border-color: rgba(37, 99, 235, .58);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, .1);
+}
 
 .go-btn {
-  background: var(--accent); border: none; border-radius: 12px; color: #fff;
-  padding: 0 18px; font-weight: 700; font-size: .9rem; cursor: pointer;
-  transition: background .2s, transform .12s; font-family: inherit;
-  display: flex; align-items: center; gap: 6px; min-height: 46px; flex-shrink: 0;
+  padding: 0 18px;
+  border-radius: 16px;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-size: .9rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity .15s, transform .12s;
 }
-.go-btn:hover  { background: var(--accent2); }
-.go-btn:active { transform: scale(.97); }
+.go-btn:active { transform: scale(.95); opacity: .88; }
 
-
-.info-box { width: 100%; border-radius: 12px; padding: 12px 16px; font-size: .8rem; line-height: 1.55; }
-.info-box.warn  { background: rgba(239,68,68,.07); border: 1px solid rgba(239,68,68,.18); color: #fca5a5; }
-.info-box.info  { background: rgba(59,130,246,.07); border: 1px solid rgba(59,130,246,.18); color: #93c5fd; }
+.info-box { width: 100%; border-radius: 16px; padding: 13px 16px; font-size: .82rem; line-height: 1.5; text-align: left; }
+.info-box.warn  { background: rgba(239, 68, 68, .08); border: 1px solid rgba(239, 68, 68, .22); color: #fca5a5; }
+.info-box.info  { background: rgba(59, 130, 246, .08); border: 1px solid rgba(59, 130, 246, .22); color: #93c5fd; }
 .info-box strong { display: block; margin-bottom: 3px; font-weight: 700; }
-.info-box.mt-12 { margin-top: 12px; }
+:root.light-mode .info-box.warn { background: #fef2f2; border-color: rgba(220, 38, 38, .25); color: #b91c1c; }
+:root.light-mode .info-box.info { background: rgba(37, 99, 235, .07); border-color: rgba(37, 99, 235, .22); color: #1d4ed8; }
 
-
-.divider { width:100%; display:flex; align-items:center; gap:10px; font-size:.7rem; color:var(--dim); font-weight:600; }
-.divider::before,.divider::after { content:''; flex:1; height:1px; background:var(--border); }
-
+.divider { width: 100%; display: flex; align-items: center; gap: 10px; font-size: .74rem; color: var(--dim); font-weight: 600; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 
 .server-list { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+
+.controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 22px;
+}
+
+.lang-wrap { position: relative; }
+.theme-toggle-panel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 8px 13px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  color: var(--dim);
+  cursor: pointer;
+  font-size: .82rem;
+  font-weight: 600;
+  font-family: inherit;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .18s ease;
+}
+.theme-toggle-panel:active { transform: scale(.96); }
+.theme-toggle-panel svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.theme-toggle-panel.is-active { background: rgba(59, 130, 246, .14); border-color: rgba(59, 130, 246, .45); color: var(--accent); }
+:root.light-mode .theme-toggle-panel { background: rgba(15, 23, 42, .04); border-color: rgba(15, 23, 42, .1); }
+
+.zz-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, .28);
+  border: 1px solid var(--border);
+  transition: background .22s ease, border-color .22s ease;
+}
+.zz-switch-thumb {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%) translateX(0);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+  transition: transform .24s cubic-bezier(.22, 1, .36, 1), background .22s ease;
+}
+.theme-toggle-panel.is-active .zz-switch { background: var(--accent); border-color: var(--accent); }
+.theme-toggle-panel.is-active .zz-switch-thumb { transform: translateY(-50%) translateX(14px); background: #fff; }
+:root.light-mode .zz-switch { background: rgba(15, 23, 42, .16); border-color: rgba(15, 23, 42, .14); }
+:root.light-mode .zz-switch-thumb { background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .25); }
+
+.lang-flag { width: 18px; height: 13px; border-radius: 3px; flex-shrink: 0; display: inline-block; box-shadow: 0 0 0 1px rgba(128, 128, 128, .24); }
+.lang-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(8px);
+  background: var(--panel-solid);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 15px 40px rgba(0, 0, 0, .45);
+  padding: 6px;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transition: all .2s cubic-bezier(.4, 0, .2, 1);
+  z-index: 200;
+  min-width: 152px;
+}
+.lang-dropdown.show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+.lang-dropdown.drop-up { top: auto; bottom: calc(100% + 8px); }
+.lang-item {
+  padding: 10px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: .88rem;
+  color: var(--text);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.lang-item.active { background: rgba(59, 130, 246, .12); color: var(--accent); }
+:root.light-mode .lang-dropdown { background: #fff; border-color: rgba(15, 23, 42, .12); box-shadow: 0 16px 40px rgba(15, 23, 42, .14); }
+
+.theme-seg-wrap {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  padding: 3px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid var(--border);
+  min-width: 118px;
+  overflow: hidden;
+}
+:root.light-mode .theme-seg-wrap { background: rgba(15, 23, 42, .06); }
+.theme-seg-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / 3);
+  border-radius: 10px;
+  background: var(--accent);
+  box-shadow: 0 4px 14px var(--accent-glow);
+  transition: transform .34s cubic-bezier(.22, 1, .36, 1), background .24s ease, box-shadow .24s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+.theme-seg-wrap[data-theme="dark"] .theme-seg-thumb { transform: translateX(0%); }
+.theme-seg-wrap[data-theme="amoled"] .theme-seg-thumb {
+  transform: translateX(100%);
+  background: #141417;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(255, 255, 255, .18);
+}
+.theme-seg-wrap[data-theme="light"] .theme-seg-thumb { transform: translateX(200%); }
+.theme-seg-btn {
+  position: relative;
+  z-index: 1;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: var(--dim);
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color .22s ease, transform .18s cubic-bezier(.22, 1, .36, 1);
+}
+.theme-seg-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.theme-seg-btn.active { color: #fff; }
+.theme-seg-btn:active { transform: scale(.93); }
+
+:root.lite-mode .shell, :root.lite-mode .section.active { opacity: 1 !important; transform: none !important; }
+:root.lite-mode .card {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: var(--panel-solid) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2) !important;
+}
+:root.light-mode.lite-mode .card {
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08) !important;
+}
+:root.lite-mode .logo-icon { filter: none !important; }
+:root.lite-mode .btn-primary { box-shadow: none !important; }
+:root.lite-mode *:not(.spinner), :root.lite-mode *::before, :root.lite-mode *::after {
+  animation: none !important;
+  transition: none !important;
+}
+:root.lite-mode .btn:active,
+:root.lite-mode .theme-toggle-panel:active,
+:root.lite-mode .theme-seg-btn:active,
+:root.lite-mode .server-row:active,
+:root.lite-mode .go-btn:active { transform: none !important; }
+
+@media (max-width: 480px) {
+  .card { padding: 28px 22px; border-radius: 22px; }
+  .logo-area { margin-bottom: 20px; }
+  .logo-text { font-size: 1.85rem; }
+}
+
+@keyframes shake {
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-7px)}
+  40%{transform:translateX(7px)}
+  60%{transform:translateX(-4px)}
+  80%{transform:translateX(4px)}
+}
 </style>
 </head>
 <body>
 
-<div class="glow"></div>
+<div class="ambient-glow"></div>
 
-<div class="page">
-
-
-  <div class="hero">
-    <div class="logo-ring">
-      <svg viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2.2"
-           stroke-linecap="round" stroke-linejoin="round">
-        <path d="M13 2 3 14 12 14 11 22 21 10 12 10 13 2z"/>
-      </svg>
-    </div>
-    <div class="logo-name">ZipZapper</div>
-    <div class="logo-tagline">Secure Hub</div>
+<div class="shell">
+  <div class="logo-area">
+    <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+    </svg>
+    <span class="logo-text">ZipZapper</span>
   </div>
-
 
   <div class="section" id="sec-home">
     <div class="card">
-      <div class="label">Connect to server</div>
-
+      <h2 class="card-title" id="lbl-connect-home">Connect to server</h2>
+      <p class="card-sub" id="lbl-tagline">Find your ZipZapper hub on Wi-Fi or VPN</p>
       <button class="btn btn-primary" onclick="doScan()">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
-        Scan network
+        <span id="txt-scan-home">Scan network</span>
       </button>
 
-      <div class="divider">or enter IP manually</div>
+      <div class="divider" id="lbl-or-home">or enter IP manually</div>
 
       <div class="input-row">
-        <input class="ip-input" id="ip-home" type="text" inputmode="decimal"
+        <input class="ip-input" id="ip-home" type="text" inputmode="url"
                placeholder="192.168.1.100"
-               autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
-               onkeydown="if(event.key==='Enter')doManual('ip-home')">
-        <button class="go-btn" onclick="doManual('ip-home')">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+               onkeydown="if(event.key==='Enter') doManual('ip-home')">
+        <button class="go-btn" onclick="doManual('ip-home')" aria-label="Connect">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
           </svg>
-          Go
         </button>
       </div>
     </div>
   </div>
 
-
   <div class="section" id="sec-last">
     <div class="card">
-      <div class="label">Last session</div>
+      <h2 class="card-title" id="lbl-last">Last session</h2>
+      <p class="card-sub" id="lbl-last-sub">Reconnect to your saved hub</p>
       <button class="server-row" id="last-row" onclick="doConnectLast()">
         <svg class="icon-host" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
         </svg>
         <span class="srv-line" id="last-ip">—</span>
+        <svg class="icon-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
       </button>
       <button class="btn btn-primary" onclick="doConnectLast()">
-        Connect
+        <span id="txt-connect-last">Connect</span>
       </button>
     </div>
 
@@ -266,24 +565,22 @@ html, body {
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
       </svg>
-      Scan for other servers
+      <span id="txt-scan-last">Scan other servers</span>
     </button>
 
-    <div class="divider">or enter IP manually</div>
+    <div class="divider" id="lbl-or-last">or enter IP manually</div>
     <div class="input-row">
-      <input class="ip-input" id="ip-last" type="text" inputmode="decimal"
+      <input class="ip-input" id="ip-last" type="text" inputmode="url"
              placeholder="192.168.1.100"
-             autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
-             onkeydown="if(event.key==='Enter')doManual('ip-last')">
-      <button class="go-btn" onclick="doManual('ip-last')">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+             onkeydown="if(event.key==='Enter') doManual('ip-last')">
+      <button class="go-btn" onclick="doManual('ip-last')" aria-label="Connect">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
         </svg>
-        Go
       </button>
     </div>
   </div>
-
 
   <div class="section" id="sec-connecting">
     <div class="card">
@@ -291,24 +588,24 @@ html, body {
         <div class="spinner"></div>
         <span id="connect-label">Connecting…</span>
       </div>
-      <div class="info-box info mt-12">
-        <strong>Establishing secure connection</strong>
-        Server: <span id="connect-host">—</span><br>
-        If this takes more than 25 seconds, you will return here automatically.
+      <div class="info-box info">
+        <strong id="lbl-conn-title">Establishing secure connection</strong>
+        <span id="lbl-conn-srv">Server:</span> <span id="connect-host">—</span><br>
+        <span id="lbl-conn-hint">If this takes more than 25 seconds, you will return here automatically.</span>
       </div>
     </div>
   </div>
 
-
   <div class="section" id="sec-error">
-    <div class="info-box warn">
-      <strong>Could not connect</strong>
-      <span id="error-msg">Network error</span>
+    <div class="card">
+      <div class="info-box warn">
+        <strong id="lbl-err-title">Could not connect</strong>
+        <span id="error-msg">Network error</span>
+      </div>
+      <button class="btn btn-primary" id="btn-scan-err" onclick="doScan()">Scan network</button>
+      <button class="btn btn-ghost" id="btn-manual-err" onclick="showOnly('home')">Enter IP manually</button>
     </div>
-    <button class="btn btn-primary" onclick="doScan()">Scan network</button>
-    <button class="btn btn-ghost" onclick="showOnly('home')">Enter IP manually</button>
   </div>
-
 
   <div class="section" id="sec-scanning">
     <div class="card">
@@ -321,216 +618,416 @@ html, body {
     </div>
   </div>
 
-
   <div class="section" id="sec-results">
-    <div class="label" id="results-label">Servers found</div>
-    <div class="server-list" id="server-list"></div>
+    <div class="card">
+      <div class="label" id="results-label">Servers found</div>
+      <div class="server-list" id="server-list"></div>
 
-    <button class="btn btn-ghost" onclick="doRetry()">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.51"/>
-      </svg>
-      Scan again
-    </button>
+      <button class="btn btn-ghost" onclick="doRetry()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.51"/>
+        </svg>
+        <span id="txt-retry-results">Scan again</span>
+      </button>
+    </div>
   </div>
 
-
   <div class="section" id="sec-notfound">
-    <div class="info-box warn">
-      <strong>No server found</strong>
-      Make sure ZipZapper (app.py) is running on the same Wi-Fi network (port 47821).
-    </div>
-
     <div class="card">
-      <div class="label">Enter IP manually</div>
+      <div class="info-box warn">
+        <strong id="lbl-nf-title">No server found</strong>
+        <span id="lbl-nf-desc">Make sure ZipZapper is running on the same Wi-Fi network or VPN (port 47821).</span>
+      </div>
+
+      <div class="divider" id="lbl-manual-nf">Enter IP manually</div>
       <div class="input-row">
-        <input class="ip-input" id="ip-nf" type="text" inputmode="decimal"
+        <input class="ip-input" id="ip-nf" type="text" inputmode="url"
                placeholder="192.168.1.100"
-               autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
-               onkeydown="if(event.key==='Enter')doManual('ip-nf')">
-        <button class="go-btn" onclick="doManual('ip-nf')">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+               onkeydown="if(event.key==='Enter') doManual('ip-nf')">
+        <button class="go-btn" onclick="doManual('ip-nf')" aria-label="Connect">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
           </svg>
-          Go
         </button>
+      </div>
+
+      <button class="btn btn-accent-ghost" onclick="doRetry()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.51"/>
+        </svg>
+        <span id="txt-retry-nf">Scan again</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="controls-row">
+    <div class="lang-wrap">
+      <button type="button" class="theme-toggle-panel" id="lang-menu-btn" onclick="toggleLoadingLangMenu(event)">
+        <span id="lang-switch-text">Language</span>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      </button>
+      <div class="lang-dropdown" id="lang-dropdown">
+        <div class="lang-item" data-lang-code="en" onclick="setLoadingLang('en')"><svg class="lang-flag" viewBox="0 0 18 13" aria-hidden="true"><rect width="18" height="13" fill="#fff"/><rect y="0" width="18" height="1" fill="#dc2626"/><rect y="2" width="18" height="1" fill="#dc2626"/><rect y="4" width="18" height="1" fill="#dc2626"/><rect y="6" width="18" height="1" fill="#dc2626"/><rect y="8" width="18" height="1" fill="#dc2626"/><rect y="10" width="18" height="1" fill="#dc2626"/><rect y="12" width="18" height="1" fill="#dc2626"/><rect width="8" height="7" fill="#1e3a8a"/><circle cx="1.8" cy="1.75" r="0.45" fill="#fff"/><circle cx="4" cy="1.75" r="0.45" fill="#fff"/><circle cx="6.2" cy="1.75" r="0.45" fill="#fff"/><circle cx="2.9" cy="3.5" r="0.45" fill="#fff"/><circle cx="5.1" cy="3.5" r="0.45" fill="#fff"/><circle cx="1.8" cy="5.25" r="0.45" fill="#fff"/><circle cx="4" cy="5.25" r="0.45" fill="#fff"/><circle cx="6.2" cy="5.25" r="0.45" fill="#fff"/></svg> English</div>
+        <div class="lang-item" data-lang-code="ru" onclick="setLoadingLang('ru')"><svg class="lang-flag" viewBox="0 0 18 13" aria-hidden="true"><rect y="0" width="18" height="4.34" fill="#fff"/><rect y="4.33" width="18" height="4.34" fill="#2563eb"/><rect y="8.66" width="18" height="4.34" fill="#dc2626"/></svg> Русский</div>
       </div>
     </div>
 
-    <button class="btn btn-accent-ghost" onclick="doRetry()">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.51"/>
-      </svg>
-      Scan again
+    <div class="theme-seg-wrap" id="theme-seg" role="radiogroup" aria-label="Theme" data-theme="dark">
+      <div class="theme-seg-thumb" aria-hidden="true"></div>
+      <button type="button" class="theme-seg-btn" data-theme-val="dark" onclick="setLoadingTheme('dark')" title="Dark" aria-label="Dark"><svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+      <button type="button" class="theme-seg-btn" data-theme-val="amoled" onclick="setLoadingTheme('amoled')" title="AMOLED" aria-label="AMOLED"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a6 6 0 0 0 0 18z" fill="currentColor"/></svg></button>
+      <button type="button" class="theme-seg-btn" data-theme-val="light" onclick="setLoadingTheme('light')" title="Light" aria-label="Light"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button>
+    </div>
+
+    <button type="button" class="theme-toggle-panel" id="zz-lite-btn" role="switch" aria-checked="false" onclick="toggleLoadingLite()">
+      <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <span id="lite-switch-text">Lite Mode</span>
+      <span class="zz-switch" aria-hidden="true"><span class="zz-switch-thumb"></span></span>
     </button>
   </div>
-
-  <div style="margin-top:20px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
-    <button class="btn btn-ghost btn-sm" id="zz-theme-btn" onclick="cycleLoadingTheme()">Theme</button>
-    <button class="btn btn-ghost btn-sm" id="zz-lite-btn" onclick="toggleLoadingLite()">Lite Mode</button>
-  </div>
-
 </div>
 
 <script>
-
+var SECTIONS = ['home', 'last', 'connecting', 'error', 'scanning', 'results', 'notfound'];
 var _lastUrl = null;
+var _scanPct = 0;
+var _lastServers = [];
 
+var I18N = {
+  en: {
+    tagline: 'Find your ZipZapper hub on Wi-Fi or VPN',
+    connect_home: 'Connect to server',
+    scan_net: 'Scan network',
+    or_manual: 'or enter IP manually',
+    ip_ph: '192.168.1.100',
+    last_session: 'Last session',
+    last_sub: 'Reconnect to your saved hub',
+    connect_btn: 'Connect',
+    scan_other: 'Scan other servers',
+    connecting: 'Connecting…',
+    conn_target: 'Connecting to {h}…',
+    conn_title: 'Establishing secure connection',
+    conn_srv: 'Server:',
+    conn_hint: 'If this takes more than 25 seconds, you will return here automatically.',
+    err_title: 'Could not connect',
+    enter_ip: 'Enter IP manually',
+    scanning: 'Scanning network…',
+    scanning_pct: 'Scanning network… ({p}%)',
+    found_one: '1 server found',
+    found_many: '{n} servers found',
+    online_word: 'online',
+    scan_again: 'Scan again',
+    nf_title: 'No server found',
+    nf_desc: 'Make sure ZipZapper is running on the same Wi-Fi network or VPN (port 47821).',
+    lang_btn: 'Language',
+    lite_btn: 'Lite Mode',
+    dark_title: 'Dark theme',
+    amoled_title: 'AMOLED theme',
+    light_title: 'Light theme'
+  },
+  ru: {
+    tagline: 'Найдите хаб ZipZapper в сети Wi-Fi или VPN',
+    connect_home: 'Подключение к серверу',
+    scan_net: 'Сканировать сеть',
+    or_manual: 'или введите IP вручную',
+    ip_ph: '192.168.1.100',
+    last_session: 'Прошлая сессия',
+    last_sub: 'Переподключение к сохранённому хабу',
+    connect_btn: 'Подключиться',
+    scan_other: 'Искать другие серверы',
+    connecting: 'Подключение…',
+    conn_target: 'Подключение к {h}…',
+    conn_title: 'Устанавливается защищённое соединение',
+    conn_srv: 'Сервер:',
+    conn_hint: 'Если подключение займёт дольше 25 секунд, вы вернётесь сюда автоматически.',
+    err_title: 'Не удалось подключиться',
+    enter_ip: 'Ввести IP вручную',
+    scanning: 'Сканирование сети…',
+    scanning_pct: 'Сканирование сети… ({p}%)',
+    found_one: 'Найден 1 сервер',
+    found_many: 'Найдено серверов: {n}',
+    online_word: 'онлайн',
+    scan_again: 'Искать снова',
+    nf_title: 'Сервер не найден',
+    nf_desc: 'Убедитесь, что ZipZapper запущен в вашей сети Wi-Fi или VPN (порт 47821).',
+    lang_btn: 'Язык',
+    lite_btn: 'Упрощ. режим',
+    dark_title: 'Тёмная тема',
+    amoled_title: 'AMOLED тема',
+    light_title: 'Светлая тема'
+  }
+};
 
-var ALL_SECS = ['home','last','connecting','error','scanning','results','notfound'];
-
-function showOnly(id) {
-  ALL_SECS.forEach(function(s) {
-    var el = document.getElementById('sec-' + s);
-    if (el) {
-      el.classList.toggle('active', s === id);
-
-      if (s === id) { el.style.animation='none'; el.getBoundingClientRect(); el.style.animation=''; }
-    }
-  });
+function getLoadingLang() {
+  try { return localStorage.getItem('lang') === 'ru' ? 'ru' : 'en'; } catch (e) { return 'en'; }
 }
 
+function tr(key) {
+  var d = I18N[getLoadingLang()] || I18N.en;
+  return d[key] || I18N.en[key] || key;
+}
+
+function applyLoadingTheme() {
+  var t = 'dark';
+  try { t = localStorage.getItem('theme') || 'dark'; } catch (e) {}
+  if (t !== 'amoled' && t !== 'light') t = 'dark';
+  document.documentElement.classList.remove('light-mode', 'amoled-mode');
+  if (t === 'light') document.documentElement.classList.add('light-mode');
+  else if (t === 'amoled') document.documentElement.classList.add('amoled-mode');
+  var seg = document.getElementById('theme-seg');
+  if (seg) {
+    seg.setAttribute('data-theme', t);
+    seg.querySelectorAll('.theme-seg-btn').forEach(function(btn) {
+      var active = btn.getAttribute('data-theme-val') === t;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-checked', active ? 'true' : 'false');
+    });
+  }
+}
+
+function setLoadingTheme(val) {
+  var next = (val === 'amoled' || val === 'light') ? val : 'dark';
+  try { localStorage.setItem('theme', next); } catch (e) {}
+  applyLoadingTheme();
+}
+
+function applyLoadingLite() {
+  var on = false;
+  try { on = localStorage.getItem('lite_mode') === '1'; } catch (e) {}
+  document.documentElement.classList.toggle('lite-mode', on);
+  var lb = document.getElementById('zz-lite-btn');
+  if (lb) {
+    lb.classList.toggle('is-active', on);
+    lb.setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+}
+
+function toggleLoadingLite() {
+  var cur = false;
+  try { cur = localStorage.getItem('lite_mode') === '1'; } catch (e) {}
+  try { localStorage.setItem('lite_mode', cur ? '0' : '1'); } catch (e) {}
+  applyLoadingLite();
+}
+
+function applyLoadingLang() {
+  var lang = getLoadingLang();
+  document.documentElement.lang = lang;
+  var map = {
+    'lbl-tagline': 'tagline',
+    'lbl-connect-home': 'connect_home',
+    'txt-scan-home': 'scan_net',
+    'lbl-or-home': 'or_manual',
+    'lbl-last': 'last_session',
+    'lbl-last-sub': 'last_sub',
+    'txt-connect-last': 'connect_btn',
+    'txt-scan-last': 'scan_other',
+    'lbl-or-last': 'or_manual',
+    'lbl-conn-title': 'conn_title',
+    'lbl-conn-srv': 'conn_srv',
+    'lbl-conn-hint': 'conn_hint',
+    'lbl-err-title': 'err_title',
+    'btn-scan-err': 'scan_net',
+    'btn-manual-err': 'enter_ip',
+    'txt-retry-results': 'scan_again',
+    'lbl-nf-title': 'nf_title',
+    'lbl-nf-desc': 'nf_desc',
+    'lbl-manual-nf': 'enter_ip',
+    'txt-retry-nf': 'scan_again',
+    'lang-switch-text': 'lang_btn',
+    'lite-switch-text': 'lite_btn'
+  };
+  Object.keys(map).forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = tr(map[id]);
+  });
+  ['ip-home', 'ip-last', 'ip-nf'].forEach(function(id) {
+    var inp = document.getElementById(id);
+    if (inp) inp.placeholder = tr('ip_ph');
+  });
+  var ch = document.getElementById('connect-host').textContent;
+  document.getElementById('connect-label').textContent =
+    (ch && ch !== '—') ? tr('conn_target').replace('{h}', ch) : tr('connecting');
+  document.getElementById('scan-label').textContent =
+    _scanPct > 0 ? tr('scanning_pct').replace('{p}', String(_scanPct)) : tr('scanning');
+  document.querySelectorAll('#lang-dropdown .lang-item[data-lang-code]').forEach(function(el) {
+    el.classList.toggle('active', el.getAttribute('data-lang-code') === lang);
+  });
+  document.querySelectorAll('.theme-seg-btn').forEach(function(b) {
+    var v = b.getAttribute('data-theme-val');
+    if (v === 'dark') b.title = tr('dark_title');
+    else if (v === 'amoled') b.title = tr('amoled_title');
+    else if (v === 'light') b.title = tr('light_title');
+  });
+  if (_lastServers.length > 0) {
+    renderAndroidServerList(_lastServers);
+  }
+}
+
+function toggleLoadingLangMenu(e) {
+  if (e) e.stopPropagation();
+  var dd = document.getElementById('lang-dropdown');
+  var btn = document.getElementById('lang-menu-btn');
+  if (!dd || !btn) return;
+  var rect = btn.getBoundingClientRect();
+  if (window.innerHeight - rect.bottom < 120) dd.classList.add('drop-up');
+  else dd.classList.remove('drop-up');
+  dd.classList.toggle('show');
+}
+
+function setLoadingLang(code) {
+  var next = code === 'ru' ? 'ru' : 'en';
+  try { localStorage.setItem('lang', next); } catch (e) {}
+  var dd = document.getElementById('lang-dropdown');
+  if (dd) dd.classList.remove('show');
+  applyLoadingLang();
+}
+
+document.addEventListener('click', function(e) {
+  var dd = document.getElementById('lang-dropdown');
+  if (dd && !e.target.closest('#lang-menu-btn') && !e.target.closest('.lang-dropdown')) {
+    dd.classList.remove('show');
+  }
+});
+
+function showOnly(name) {
+  for (var i = 0; i < SECTIONS.length; i++) {
+    var el = document.getElementById('sec-' + SECTIONS[i]);
+    if (el) el.classList.toggle('active', SECTIONS[i] === name);
+  }
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
 
 function zzSetState(state) {
   showOnly(state);
 }
 
-
 function zzShowLastServer(url, ip) {
   _lastUrl = url;
-  document.getElementById('last-ip').textContent = ip || url;
+  document.getElementById('last-ip').textContent = ip;
   showOnly('last');
 }
 
-
 function zzSetConnectTarget(host) {
-  var el = document.getElementById('connect-host');
-  if (el) el.textContent = host || '—';
-  var lbl = document.getElementById('connect-label');
-  if (lbl) lbl.textContent = 'Connecting to ' + (host || 'server') + '…';
+  document.getElementById('connect-host').textContent = host || '—';
+  document.getElementById('connect-label').textContent =
+    host ? tr('conn_target').replace('{h}', host) : tr('connecting');
 }
-
 
 function zzConnectFailed(msg) {
-  var el = document.getElementById('error-msg');
-  if (el) el.textContent = msg || 'Could not reach the server';
+  document.getElementById('error-msg').textContent = msg || tr('err_title');
   showOnly('error');
 }
-
 
 function zzSetScanError(msg) {
-  var el = document.getElementById('error-msg');
-  if (el) el.textContent = msg || 'Scan failed. Connect to Wi‑Fi and try again.';
+  document.getElementById('error-msg').textContent = msg || tr('err_title');
   showOnly('error');
 }
 
-
 function zzSetProgress(pct) {
-  var fill  = document.getElementById('prog-fill');
-  var label = document.getElementById('prog-pct');
-  var scan  = document.getElementById('scan-label');
-  if (fill)  fill.style.width = pct + '%';
-  if (label) label.textContent = pct + ' %';
-  if (scan)  scan.textContent = 'Scanning network… ' + pct + ' %';
+  pct = Math.max(0, Math.min(100, pct));
+  _scanPct = pct;
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-pct').textContent = pct + ' %';
+  document.getElementById('scan-label').textContent =
+    pct > 0 ? tr('scanning_pct').replace('{p}', String(pct)) : tr('scanning');
 }
 
-function formatHubMeta(item) {
-  if (!item || typeof item !== 'object') return '';
-  var os = item.os || '?';
-  var on = item.users_online != null ? item.users_online : '?';
-  var total = item.users_total != null ? item.users_total : '?';
-  return os + ' · ' + on + '/' + total;
+function formatAndroidHost(srv, url) {
+  if (typeof srv === 'object' && srv && (srv.ip || srv.host)) return String(srv.ip || srv.host);
+  if (url) {
+    try {
+      var u = new URL(url);
+      return u.port && u.port !== '443' ? (u.hostname + ':' + u.port) : u.hostname;
+    } catch (e) {}
+  }
+  return String(url || '');
 }
 
+function formatAndroidMeta(srv) {
+  if (!srv || typeof srv !== 'object') return '';
+  if (srv.meta) return String(srv.meta);
+  var parts = [];
+  if (srv.os && srv.os !== '?') parts.push(String(srv.os));
+  if (typeof srv.users_online === 'number' || typeof srv.users_total === 'number') {
+    var uo = Number(srv.users_online || 0);
+    var ut = Number(srv.users_total || 0);
+    parts.push(uo + '/' + ut);
+  }
+  return parts.join(' · ');
+}
 
-function zzShowServers(servers) {
+function renderAndroidServerList(servers) {
   var list = document.getElementById('server-list');
-  var lbl  = document.getElementById('results-label');
+  if (!list) return;
   list.innerHTML = '';
-  lbl.textContent = servers.length === 1 ? 'Server found' : 'Servers found (' + servers.length + ')';
+  document.getElementById('results-label').textContent =
+    servers.length === 1 ? tr('found_one') : tr('found_many').replace('{n}', String(servers.length));
 
-  servers.forEach(function(item) {
-    var url = typeof item === 'string' ? item : (item.url || '');
-    var ip = url.replace(/^https?:\/\//, '').replace(/:\d+\/?$/, '');
-    var meta = formatHubMeta(typeof item === 'object' ? item : null);
+  servers.forEach(function(srv) {
+    var row = document.createElement('button');
+    row.className = 'server-row';
+    var url = typeof srv === 'string' ? srv : (srv.url || '');
+    var ip  = formatAndroidHost(srv, url);
+    var meta = formatAndroidMeta(srv);
     var line = esc(ip) + (meta ? ' <span class="srv-dim">· ' + esc(meta) + '</span>' : '');
-    var btn = document.createElement('button');
-    btn.className = 'server-row';
-    btn.innerHTML =
+
+    row.innerHTML =
       '<svg class="icon-host" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
         '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>' +
       '</svg>' +
-      '<span class="srv-line">' + line + '</span>';
-    btn.onclick = function() {
+      '<span class="srv-line">' + line + '</span>' +
+      '<svg class="icon-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<polyline points="9 18 15 12 9 6"/>' +
+      '</svg>';
+
+    row.onclick = function() {
       if (window.ZZBridge) ZZBridge.connect(url);
     };
-    list.appendChild(btn);
+    list.appendChild(row);
   });
-  showOnly('results');
 }
 
+function zzShowServers(servers) {
+  _lastServers = Array.isArray(servers) ? servers : [];
+  renderAndroidServerList(_lastServers);
+  showOnly('results');
+}
 
 function doConnectLast() {
   if (_lastUrl && window.ZZBridge) ZZBridge.connect(_lastUrl);
 }
-
 function doScan() {
-  showOnly('scanning');
+  _scanPct = 0;
   zzSetProgress(0);
   if (window.ZZBridge) ZZBridge.scan();
 }
-
 function doRetry() {
-  showOnly('scanning');
+  _scanPct = 0;
   zzSetProgress(0);
   if (window.ZZBridge) ZZBridge.retry();
 }
-
 function doManual(inputId) {
-  var raw = document.getElementById(inputId).value.trim();
-  if (!raw) { shake(document.getElementById(inputId)); return; }
-  var ip = raw.replace(/^https?:\/\//, '').replace(/:\d+$/, '').replace(/\/$/, '');
-  if (!ip) { shake(document.getElementById(inputId)); return; }
-  if (window.ZZBridge) ZZBridge.connectManual(ip);
-}
-
-
-function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-
-function shake(el) {
-  el.style.animation = 'none';
-  el.getBoundingClientRect();
-  el.style.animation = 'shake .4s ease';
-}
-
-function refreshLoadingControls() {
-  var th = localStorage.getItem('theme') || 'dark';
-  if (th !== 'light' && th !== 'amoled') th = 'dark';
-  document.documentElement.classList.toggle('light-mode', th === 'light');
-  document.documentElement.classList.toggle('amoled-mode', th === 'amoled');
-  var lite = localStorage.getItem('lite_mode') === '1';
-  document.documentElement.classList.toggle('lite-mode', lite);
-  var tb = document.getElementById('zz-theme-btn');
-  if (tb) tb.textContent = 'Theme: ' + (th === 'amoled' ? 'AMOLED' : (th === 'light' ? 'Light' : 'Dark'));
-  var lb = document.getElementById('zz-lite-btn');
-  if (lb) lb.textContent = lite ? 'Lite: ON' : 'Lite Mode';
-}
-
-function cycleLoadingTheme() {
-  var cur = localStorage.getItem('theme') || 'dark';
-  var next = cur === 'dark' ? 'amoled' : (cur === 'amoled' ? 'light' : 'dark');
-  localStorage.setItem('theme', next);
-  refreshLoadingControls();
-}
-
-function toggleLoadingLite() {
-  var next = localStorage.getItem('lite_mode') === '1' ? '0' : '1';
-  localStorage.setItem('lite_mode', next);
-  refreshLoadingControls();
+  var inp = document.getElementById(inputId);
+  var val = inp ? inp.value.trim() : '';
+  if (!val) {
+    if (inp) {
+      inp.style.animation = 'shake .35s ease';
+      setTimeout(function() { inp.style.animation = ''; }, 380);
+    }
+    return;
+  }
+  var cleaned = val.replace(/^https?:/i, '').replace(/^\/+/, '').replace(/\/.*$/, '');
+  if (window.ZZBridge) ZZBridge.connectManual(cleaned);
 }
 
 function zzBootDiscovery() {
-  refreshLoadingControls();
+  applyLoadingTheme();
+  applyLoadingLite();
+  applyLoadingLang();
   if (window.ZZBridge) {
     ZZBridge.pageReady();
   } else {
@@ -543,23 +1040,12 @@ function zzEnsureVisibleState() {
   if (!active) zzBootDiscovery();
 }
 
-
 window.addEventListener('load', zzBootDiscovery);
 window.addEventListener('pageshow', function(e) {
   if (e.persisted) zzBootDiscovery();
   else zzEnsureVisibleState();
 });
 </script>
-
-<style>
-@keyframes shake {
-  0%,100%{transform:translateX(0)}
-  20%{transform:translateX(-7px)}
-  40%{transform:translateX(7px)}
-  60%{transform:translateX(-4px)}
-  80%{transform:translateX(4px)}
-}
-</style>
 
 </body>
 </html>

@@ -9,10 +9,21 @@ const PING_TIMEOUT_MS = 2000;
 const IDENTITY_TIMEOUT_MS = 3000;
 const HUB_ENGINE = "zipzapper-vault";
 
+function subnetPriority(subnet, ifName) {
+  const name = String(ifName || "").toLowerCase();
+  if (/(virtualbox|vbox|vmware|vmnet|wsl|hyper-v|vethernet|docker|loopback)/i.test(name)) return 9;
+  if (subnet.startsWith("192.168.56.")) return 8;
+  if (subnet.startsWith("192.168.")) return 0;
+  if (subnet.startsWith("100.")) return 1;
+  if (subnet.startsWith("26.")) return 2;
+  if (subnet.startsWith("10.")) return 3;
+  return 4;
+}
+
 function detectSubnets() {
-  const subnets = new Set();
+  const best = new Map();
   const interfaces = os.networkInterfaces();
-  for (const entries of Object.values(interfaces)) {
+  for (const [ifName, entries] of Object.entries(interfaces)) {
     for (const info of entries || []) {
       if (info.family !== "IPv4" && info.family !== 4) continue;
       if (info.internal) continue;
@@ -20,10 +31,16 @@ function detectSubnets() {
       if (addr.startsWith("169.254.")) continue;
       const parts = addr.split(".");
       if (parts.length !== 4) continue;
-      subnets.add(`${parts[0]}.${parts[1]}.${parts[2]}`);
+      const netPrefix = `${parts[0]}.${parts[1]}.${parts[2]}`;
+      const prio = subnetPriority(netPrefix, ifName);
+      if (!best.has(netPrefix) || prio < best.get(netPrefix)) {
+        best.set(netPrefix, prio);
+      }
     }
   }
-  return [...subnets];
+  return [...best.entries()]
+    .sort((a, b) => a[1] - b[1])
+    .map(([subnet]) => subnet);
 }
 
 function isPrivateIp(host) {
@@ -76,6 +93,72 @@ async function firstOpenPort(ip, timeoutMs) {
   return null;
 }
 
+function getLocalIpv4Set() {
+  const local = new Set(["127.0.0.1", "localhost", "::1"]);
+  const interfaces = os.networkInterfaces();
+  for (const entries of Object.values(interfaces)) {
+    for (const info of entries || []) {
+      if ((info.family === "IPv4" || info.family === 4) && info.address) {
+        local.add(String(info.address));
+      }
+    }
+  }
+  return local;
+}
+
+function rankHubHost(host, localIps) {
+  const h = String(host || "").toLowerCase();
+  if (h === "127.0.0.1" || h === "localhost" || h === "::1") return 0;
+  if (localIps && localIps.has(h)) return 1;
+  if (h.startsWith("192.168.")) return 2;
+  if (h.startsWith("10.") || /^172\.(1[6-9]|2\d|3[01])\./.test(h)) return 3;
+  if (h.startsWith("100.") || h.startsWith("26.")) return 4;
+  return 5;
+}
+
+function deduplicateHubs(hubs) {
+  const localIps = getLocalIpv4Set();
+  const grouped = new Map();
+  const hasLocalLoopbackByPort = new Set();
+  for (const h of hubs) {
+    try {
+      const u = new URL(h.url);
+      if (u.hostname === "127.0.0.1" || u.hostname === "localhost") {
+        hasLocalLoopbackByPort.add(u.port || "47821");
+      }
+    } catch {}
+  }
+  for (const hub of hubs) {
+    let host = "";
+    let port = "47821";
+    try {
+      const u = new URL(hub.url);
+      host = u.hostname;
+      port = u.port || "47821";
+    } catch {}
+    const fp = String(hub.fingerprint || "").replace(/:/g, "").toLowerCase();
+    let key;
+    if (fp) {
+      key = `${fp}:${port}`;
+    } else if (localIps.has(host) && hasLocalLoopbackByPort.has(port)) {
+      key = `local:${port}`;
+    } else {
+      key = hub.url;
+    }
+    const prev = grouped.get(key);
+    if (!prev) {
+      grouped.set(key, hub);
+      continue;
+    }
+    let prevHost = "";
+    try { prevHost = new URL(prev.url).hostname; } catch {}
+    if (rankHubHost(host, localIps) < rankHubHost(prevHost, localIps)) {
+      grouped.set(key, hub);
+    }
+  }
+  return [...grouped.values()];
+}
+
 function probeHub(serverUrl) {
   return new Promise((resolve) => {
     let u;
@@ -99,6 +182,13 @@ function probeHub(serverUrl) {
           resolve(null);
           return;
         }
+        let peerFp = "";
+        try {
+          const peer = res.socket?.getPeerCertificate?.(false);
+          if (peer && peer.fingerprint256) {
+            peerFp = String(peer.fingerprint256).replace(/:/g, "").toLowerCase();
+          }
+        } catch {}
         let body = "";
         res.on("data", (chunk) => {
           body += chunk;
@@ -115,7 +205,8 @@ function probeHub(serverUrl) {
               engine: j.engine,
               os: j.os || "?",
               users_online: j.users_online ?? 0,
-              users_total: j.users_total ?? 0
+              users_total: j.users_total ?? 0,
+              fingerprint: String(j.fingerprint || peerFp || "").replace(/:/g, "").toLowerCase()
             });
           } catch {
             resolve(null);
@@ -134,7 +225,7 @@ function probeHub(serverUrl) {
 async function scan(onProgress) {
   const subnets = detectSubnets();
   const candidates = ["127.0.0.1"];
-  for (const subnet of subnets.slice(0, 3)) {
+  for (const subnet of subnets.slice(0, 6)) {
     for (let i = 1; i <= 254; i += 1) {
       candidates.push(`${subnet}.${i}`);
     }
@@ -160,7 +251,7 @@ async function scan(onProgress) {
   await Promise.all(Array.from({ length: Math.min(concurrency, total) }, () => worker()));
   const urls = [...new Set(found)].sort();
   const hubs = (await Promise.all(urls.map((url) => probeHub(url)))).filter(Boolean);
-  return hubs;
+  return deduplicateHubs(hubs);
 }
 
 async function ping(url) {

@@ -1,416 +1,1356 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ZipZapper Desktop</title>
-  <script>
-    (function() {
-      const th = localStorage.getItem("theme") || "dark";
-      if (th === "light") document.documentElement.classList.add("light-mode");
-      else if (th === "amoled") document.documentElement.classList.add("amoled-mode");
-      if (localStorage.getItem("lite_mode") === "1") document.documentElement.classList.add("lite-mode");
-    })();
-  </script>
-  <style>
-    :root {
-      --bg: #05070a;
-      --panel: #0b1018;
-      --panel2: #0f1520;
-      --accent: #3b82f6;
-      --accent2: #2563eb;
-      --border: rgba(255,255,255,0.08);
-      --text: #e2e8f0;
-      --dim: #64748b;
-    }
-    :root.amoled-mode {
-      --bg: #000000;
-      --panel: #050507;
-      --panel2: #09090d;
-      --border: rgba(255,255,255,0.11);
-      --text: #f1f5f9;
-      --dim: #71717a;
-    }
-    :root.light-mode {
-      --bg: #f1f5f9;
-      --panel: #ffffff;
-      --panel2: #f8fafc;
-      --accent: #2563eb;
-      --accent2: #1d4ed8;
-      --border: rgba(0,0,0,0.1);
-      --text: #0f172a;
-      --dim: #475569;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      width: 100%;
-      height: 100%;
-      background: var(--bg);
-      color: var(--text);
-      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-      overflow: hidden;
-      user-select: none;
-    }
-    .glow {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      background: radial-gradient(circle at 50% 38%, rgba(59,130,246,0.12) 0%, transparent 58%);
-    }
-    :root.amoled-mode .glow, :root.lite-mode .glow { display: none; }
-    .page {
-      position: relative;
-      z-index: 1;
-      width: 100%;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 36px 22px 24px;
-      overflow: auto;
-    }
-    .logo { margin-bottom: 26px; text-align: center; }
-    .logo h1 {
-      font-size: 2rem;
-      font-weight: 900;
-      letter-spacing: -0.4px;
-      background: linear-gradient(135deg, var(--text) 0%, var(--dim) 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-    .logo p {
-      margin-top: 6px;
-      font-size: .76rem;
-      color: var(--dim);
-      text-transform: uppercase;
-      letter-spacing: .6px;
-    }
-    .section {
-      display: none;
-      width: 100%;
-      max-width: 390px;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .section.active { display: flex; }
-    .card {
-      width: 100%;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .label {
-      font-size: .72rem;
-      font-weight: 700;
-      color: var(--dim);
-      text-transform: uppercase;
-      letter-spacing: .5px;
-    }
-    .btn {
-      border: 1px solid var(--border);
-      border-radius: 13px;
-      min-height: 46px;
-      cursor: pointer;
-      font-size: .92rem;
-      font-weight: 700;
-      font-family: inherit;
-      transition: .18s;
-      color: var(--text);
-      background: rgba(128,128,128,0.06);
-      padding: 0 14px;
-    }
-    .btn:hover { background: rgba(128,128,128,0.12); }
-    .btn-primary {
-      color: #fff;
-      border-color: transparent;
-      background: var(--accent);
-    }
-    .btn-primary:hover { background: var(--accent2); }
-    .input-row { display: flex; gap: 8px; }
-    .ip {
-      flex: 1;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--panel2);
-      color: var(--text);
-      min-height: 44px;
-      padding: 0 12px;
-      font-size: .9rem;
-      outline: none;
-    }
-    .ip:focus { border-color: rgba(59,130,246,0.6); box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
-    .go {
-      min-width: 74px;
-      border-radius: 12px;
-      border: none;
-      background: var(--accent);
-      color: #fff;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .server-list { display: flex; flex-direction: column; gap: 9px; }
-    .server {
-      width: 100%;
-      text-align: left;
-      border-radius: 13px;
-      border: 1px solid var(--border);
-      background: var(--panel2);
-      color: var(--text);
-      min-height: 48px;
-      padding: 0 14px;
-      font-size: .92rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: .18s;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .server .dim { color: var(--dim); font-weight: 600; }
-    .server:hover { border-color: rgba(59,130,246,0.45); background: rgba(59,130,246,0.10); }
-    .progress-bg {
-      height: 6px;
-      border-radius: 99px;
-      background: rgba(128,128,128,0.14);
-      overflow: hidden;
-    }
-    .progress {
-      width: 0%;
-      height: 100%;
-      background: linear-gradient(90deg, var(--accent), #60a5fa);
-      transition: width .2s ease;
-    }
-    .muted { color: var(--dim); font-size: .85rem; }
-    .utils { margin-top: 20px; display: flex; gap: 8px; }
-    .util-btn {
-      border: 1px solid var(--border);
-      background: rgba(128,128,128,0.06);
-      color: var(--dim);
-      border-radius: 11px;
-      padding: 8px 12px;
-      font-size: .78rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .util-btn:hover { color: var(--text); }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data:;">
+<title>ZipZapper</title>
+<script>
+(function() {
+  try {
+    var lang = localStorage.getItem('lang') || 'en';
+    if (!localStorage.getItem('lang')) localStorage.setItem('lang', lang);
+    document.documentElement.lang = lang === 'ru' ? 'ru' : 'en';
+    var th = localStorage.getItem('theme') || 'dark';
+    if (th === 'light') document.documentElement.classList.add('light-mode');
+    else if (th === 'amoled') document.documentElement.classList.add('amoled-mode');
+    if (localStorage.getItem('lite_mode') === '1') document.documentElement.classList.add('lite-mode');
+  } catch (e) {}
+})();
+</script>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #05070a;
+  --panel: rgba(11, 17, 32, 0.75);
+  --panel-solid: #0c1118;
+  --card2: rgba(128, 128, 128, 0.06);
+  --accent: #3b82f6;
+  --accent-glow: rgba(59, 130, 246, 0.35);
+  --success: #10b981;
+  --del: #ef4444;
+  --border: rgba(255, 255, 255, 0.08);
+  --text: #e2e8f0;
+  --dim: #64748b;
+}
+:root.amoled-mode {
+  --bg: #000000;
+  --panel: rgba(8, 8, 10, 0.94);
+  --panel-solid: #050507;
+  --card2: rgba(255, 255, 255, 0.04);
+  --border: rgba(255, 255, 255, 0.11);
+  --text: #f1f5f9;
+  --dim: #71717a;
+}
+:root.light-mode {
+  color-scheme: light;
+  --bg: #f3f6fb;
+  --panel: rgba(255, 255, 255, 0.92);
+  --panel-solid: #ffffff;
+  --card2: rgba(15, 23, 42, 0.035);
+  --accent: #2563eb;
+  --accent-glow: rgba(37, 99, 235, 0.28);
+  --success: #059669;
+  --del: #dc2626;
+  --border: rgba(15, 23, 42, 0.1);
+  --text: #0f172a;
+  --dim: #475569;
+}
+
+*, *::before, *::after { box-sizing: border-box; outline: none; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(59, 130, 246, 0.65);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+:root.light-mode ::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.22);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  margin: 0;
+  padding: 24px 20px 32px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  position: relative;
+  transition: background 0.3s ease, color 0.3s ease;
+  user-select: none;
+}
+
+.ambient-glow {
+  position: fixed;
+  width: 50vw;
+  height: 50vw;
+  min-width: 400px;
+  min-height: 400px;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.15) 0%, rgba(5, 7, 10, 0) 60%);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: -1;
+  pointer-events: none;
+  animation: pulseGlow 8s ease-in-out infinite alternate;
+}
+:root.light-mode .ambient-glow {
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.1) 0%, rgba(241, 245, 249, 0) 60%);
+}
+:root.amoled-mode .ambient-glow,
+:root.lite-mode .ambient-glow { display: none !important; }
+@keyframes pulseGlow {
+  0% { transform: translate(-50%, -50%) scale(0.8); opacity: 0.6; }
+  100% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+}
+
+.shell {
+  width: 100%;
+  max-width: 420px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: floatUp 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  opacity: 1;
+  transform: none;
+}
+@keyframes floatUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+
+.logo-area {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+  user-select: none;
+}
+.logo-icon {
+  width: 3rem;
+  height: 3rem;
+  filter: drop-shadow(0 4px 12px rgba(59, 130, 246, 0.3));
+  color: var(--accent);
+}
+.logo-text {
+  font-weight: 900;
+  font-size: 2.1rem;
+  letter-spacing: -0.5px;
+  background: linear-gradient(135deg, var(--text) 0%, var(--dim) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.err-banner {
+  display: none;
+  width: 100%;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.28);
+  color: #fca5a5;
+  border-radius: 16px;
+  padding: 13px 16px;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  word-break: break-word;
+  margin-bottom: 14px;
+  text-align: center;
+}
+.err-banner.show { display: block; animation: fadeSlideUp 0.2s ease forwards; }
+:root.light-mode .err-banner { background: #fef2f2; border-color: rgba(220, 38, 38, 0.26); color: #b91c1c; }
+
+.section { display: none; width: 100%; flex-direction: column; align-items: center; gap: 12px; }
+.section.active { display: flex; animation: fadeSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+@keyframes fadeSlideUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+.card {
+  width: 100%;
+  background: var(--panel);
+  padding: 34px 28px;
+  border-radius: 28px;
+  border: 1px solid var(--border);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  text-align: center;
+  -webkit-backdrop-filter: blur(25px);
+  backdrop-filter: blur(25px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+:root.amoled-mode .card { background: #050507; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9); }
+:root.light-mode .card {
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 1);
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+.card-title { font-weight: 700; margin: 0; letter-spacing: -0.3px; font-size: 1.4rem; color: var(--text); }
+.card-sub { margin: -6px 0 4px; font-size: 0.84rem; color: var(--dim); line-height: 1.4; }
+.label { font-size: 0.74rem; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; }
+
+.btn {
+  width: 100%;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: none;
+  font-size: 0.96rem;
+  font-weight: 700;
+  font-family: inherit;
+  min-height: 46px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.btn-primary {
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(59, 130, 246, 0.25);
+}
+.btn-primary::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transform: skewX(-20deg);
+  transition: 0.5s;
+}
+.btn-primary:hover {
+  background: #2563eb;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 25px rgba(59, 130, 246, 0.35);
+}
+.btn-primary:hover::after { left: 150%; }
+.btn-primary:active { transform: translateY(1px); box-shadow: 0 4px 10px rgba(59, 130, 246, 0.2); }
+
+.btn-ghost {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 13px 16px;
+  font-size: 0.9rem;
+}
+.btn-ghost:hover { border-color: rgba(59, 130, 246, 0.45); background: rgba(59, 130, 246, 0.08); }
+.btn-ghost:active { transform: scale(0.97); }
+
+.btn-accent-ghost {
+  background: rgba(59, 130, 246, 0.1);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.26);
+  padding: 14px 16px;
+  font-size: 0.92rem;
+}
+.btn-accent-ghost:hover { background: rgba(59, 130, 246, 0.16); }
+:root.light-mode .btn-accent-ghost { color: var(--accent); background: rgba(37, 99, 235, 0.08); border-color: rgba(37, 99, 235, 0.22); }
+
+.btn-danger-ghost {
+  background: transparent;
+  color: var(--dim);
+  border: 1px solid transparent;
+  padding: 9px 12px;
+  min-height: 36px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.btn-danger-ghost:hover { color: var(--del); background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.2); }
+
+.server-row {
+  width: 100%;
+  background: var(--card2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.14s ease;
+}
+.server-row:hover { border-color: rgba(59, 130, 246, 0.5); background: rgba(59, 130, 246, 0.06); }
+.server-row:active { transform: scale(0.985); }
+.server-row svg.icon-host { flex-shrink: 0; color: var(--accent); }
+.srv-line {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.srv-dim { font-weight: 500; color: var(--dim); font-size: 0.82rem; }
+.server-row .icon-arrow { flex-shrink: 0; color: var(--dim); opacity: 0.7; }
+
+.status-row { display: flex; align-items: center; justify-content: center; gap: 11px; font-size: 0.94rem; font-weight: 600; color: var(--text); }
+.spinner {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2.5px solid rgba(59, 130, 246, 0.2);
+  border-top-color: var(--accent);
+  animation: spin 0.75s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.progress-wrap { width: 100%; height: 6px; border-radius: 99px; background: rgba(128, 128, 128, 0.16); overflow: hidden; }
+.progress-fill {
+  height: 100%;
+  border-radius: 99px;
+  width: 0%;
+  background: linear-gradient(90deg, #2563eb, #60a5fa);
+  box-shadow: 0 0 8px rgba(59, 130, 246, 0.55);
+  transition: width 0.24s ease;
+}
+.pct { font-size: 0.78rem; color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
+
+.input-row { width: 100%; display: flex; gap: 8px; }
+.ip-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--card2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 15px 18px;
+  font-size: 15px;
+  font-family: inherit;
+  color: var(--text);
+  user-select: text;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.05);
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.ip-input:focus {
+  border-color: rgba(59, 130, 246, 0.6);
+  background: rgba(59, 130, 246, 0.05);
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1), inset 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+.ip-input::placeholder { color: var(--dim); transition: color 0.2s; }
+.ip-input:focus::placeholder { color: transparent; }
+:root.light-mode .ip-input {
+  background: rgba(15, 23, 42, 0.035);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+:root.light-mode .ip-input:focus {
+  background: #ffffff;
+  border-color: rgba(37, 99, 235, 0.58);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+}
+
+.go-btn {
+  padding: 0 18px;
+  border-radius: 16px;
+  border: none;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+.go-btn:hover { background: #2563eb; transform: translateY(-1px); }
+.go-btn:active { transform: scale(0.95); }
+
+.info-box { width: 100%; border-radius: 16px; padding: 13px 16px; font-size: 0.83rem; line-height: 1.5; text-align: left; }
+.info-box.warn { background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.24); color: #fca5a5; }
+.info-box.info { background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.22); color: #93c5fd; }
+.info-box strong { display: block; margin-bottom: 3px; font-weight: 700; }
+:root.light-mode .info-box.warn { background: #fef2f2; border-color: rgba(220, 38, 38, 0.24); color: #b91c1c; }
+:root.light-mode .info-box.info { background: rgba(37, 99, 235, 0.07); border-color: rgba(37, 99, 235, 0.22); color: #1d4ed8; }
+
+.divider { width: 100%; display: flex; align-items: center; gap: 10px; font-size: 0.74rem; color: var(--dim); font-weight: 600; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+.server-list { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+
+.controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 22px;
+}
+
+.lang-wrap { position: relative; }
+.theme-toggle-panel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 8px 13px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  color: var(--dim);
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-family: inherit;
+  transition: background 0.22s ease, border-color 0.22s ease, color 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.theme-toggle-panel:hover { background: rgba(255, 255, 255, 0.09); color: var(--text); border-color: rgba(59, 130, 246, 0.35); }
+.theme-toggle-panel:active { transform: scale(0.96); }
+.theme-toggle-panel svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.theme-toggle-panel.is-active { background: rgba(59, 130, 246, 0.14); border-color: rgba(59, 130, 246, 0.45); color: var(--accent); }
+:root.light-mode .theme-toggle-panel { background: rgba(15, 23, 42, 0.04); border-color: rgba(15, 23, 42, 0.1); }
+:root.light-mode .theme-toggle-panel:hover { background: rgba(15, 23, 42, 0.08); }
+
+.zz-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.28);
+  border: 1px solid var(--border);
+  transition: background 0.22s ease, border-color 0.22s ease;
+}
+.zz-switch-thumb {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%) translateX(0);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease;
+}
+.theme-toggle-panel.is-active .zz-switch { background: var(--accent); border-color: var(--accent); }
+.theme-toggle-panel.is-active .zz-switch-thumb { transform: translateY(-50%) translateX(14px); background: #ffffff; }
+:root.light-mode .zz-switch { background: rgba(15, 23, 42, 0.16); border-color: rgba(15, 23, 42, 0.14); }
+:root.light-mode .zz-switch-thumb { background: #ffffff; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25); }
+
+.lang-flag { width: 18px; height: 13px; border-radius: 3px; flex-shrink: 0; display: inline-block; box-shadow: 0 0 0 1px rgba(128, 128, 128, 0.24); }
+.lang-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(8px);
+  background: var(--panel-solid);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.45);
+  padding: 6px;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 200;
+  min-width: 152px;
+}
+.lang-dropdown.show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+.lang-dropdown.drop-up { top: auto; bottom: calc(100% + 8px); }
+.lang-item {
+  padding: 10px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 0.88rem;
+  color: var(--text);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.lang-item:hover { background: rgba(128, 128, 128, 0.12); color: var(--accent); }
+.lang-item.active { background: rgba(59, 130, 246, 0.12); color: var(--accent); }
+:root.light-mode .lang-dropdown { background: #ffffff; border-color: rgba(15, 23, 42, 0.12); box-shadow: 0 16px 40px rgba(15, 23, 42, 0.14); }
+
+.theme-seg-wrap {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  padding: 3px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  min-width: 118px;
+  overflow: hidden;
+}
+:root.light-mode .theme-seg-wrap { background: rgba(15, 23, 42, 0.06); }
+.theme-seg-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / 3);
+  border-radius: 10px;
+  background: var(--accent);
+  box-shadow: 0 4px 14px var(--accent-glow);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), background 0.24s ease, box-shadow 0.24s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+.theme-seg-wrap[data-theme="dark"] .theme-seg-thumb { transform: translateX(0%); }
+.theme-seg-wrap[data-theme="amoled"] .theme-seg-thumb {
+  transform: translateX(100%);
+  background: #141417;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+.theme-seg-wrap[data-theme="light"] .theme-seg-thumb { transform: translateX(200%); }
+.theme-seg-btn {
+  position: relative;
+  z-index: 1;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: var(--dim);
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.22s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.theme-seg-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.theme-seg-btn:hover { color: var(--text); }
+.theme-seg-btn.active { color: #ffffff; }
+.theme-seg-btn:active { transform: scale(0.93); }
+
+.tutorial-card {
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-top: 14px;
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+:root.amoled-mode .tutorial-card { background: #050507; }
+:root.light-mode .tutorial-card { border-color: rgba(15, 23, 42, 0.08); box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06); }
+.tutorial-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+}
+.tutorial-head svg { width: 15px; height: 15px; color: var(--accent); flex-shrink: 0; }
+.tutorial-steps { display: flex; flex-direction: column; gap: 9px; }
+.tutorial-step { display: flex; align-items: flex-start; gap: 10px; font-size: 0.81rem; line-height: 1.45; color: var(--text); }
+.step-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.14);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.step-body { flex: 1; min-width: 0; }
+.step-title { font-weight: 700; display: block; margin-bottom: 1px; }
+.step-desc { color: var(--dim); font-size: 0.78rem; }
+.tutorial-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 0.74rem;
+  color: var(--dim);
+  align-items: center;
+}
+.key-chip { display: inline-flex; align-items: center; gap: 5px; }
+kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(128, 128, 128, 0.12);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.71rem;
+  font-weight: 700;
+}
+
+:root.lite-mode .shell, :root.lite-mode .section.active { opacity: 1 !important; transform: none !important; }
+:root.lite-mode .card, :root.lite-mode .tutorial-card {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: var(--panel-solid) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2) !important;
+}
+:root.light-mode.lite-mode .card, :root.light-mode.lite-mode .tutorial-card {
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08) !important;
+}
+:root.lite-mode .logo-icon { filter: none !important; }
+:root.lite-mode .btn-primary { box-shadow: none !important; }
+:root.lite-mode .btn-primary::after { display: none !important; }
+:root.lite-mode *:not(.spinner), :root.lite-mode *::before, :root.lite-mode *::after {
+  animation: none !important;
+  transition: none !important;
+}
+:root.lite-mode .btn:active,
+:root.lite-mode .theme-toggle-panel:active,
+:root.lite-mode .theme-seg-btn:active,
+:root.lite-mode .server-row:active,
+:root.lite-mode .go-btn:active { transform: none !important; }
+
+@media (max-width: 480px) {
+  .card { padding: 28px 22px; border-radius: 22px; }
+  .logo-area { margin-bottom: 20px; }
+  .logo-text { font-size: 1.85rem; }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+</style>
 </head>
 <body>
-  <div class="glow"></div>
-  <div class="page">
-    <div class="logo">
-      <h1>ZipZapper</h1>
-      <p id="lbl-sub">Local Hub</p>
-    </div>
 
-    <div class="section" id="sec-home">
-      <div class="card">
-        <div class="label" id="lbl-connect">Connect</div>
-        <button class="btn btn-primary" id="btn-scan-home">Scan network</button>
-        <div class="input-row">
-          <input class="ip" id="ip-home" placeholder="192.168.1.100 or 127.0.0.1" />
-          <button class="go" id="go-home">Go</button>
-        </div>
+<div class="ambient-glow"></div>
+
+<div class="shell">
+  <div class="logo-area">
+    <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+    </svg>
+    <span class="logo-text">ZipZapper</span>
+  </div>
+
+  <div class="err-banner" id="err-banner" role="alert"></div>
+
+  <div class="section" id="sec-home">
+    <div class="card">
+      <h2 class="card-title" id="lbl-connect-home">Connect to server</h2>
+      <p class="card-sub" id="lbl-tagline">Find your ZipZapper hub on this PC or network</p>
+      <button class="btn btn-primary" id="btn-scan-home" type="button">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <span id="txt-scan-home">Scan network</span>
+      </button>
+
+      <div class="divider" id="lbl-or-home">or enter IP manually</div>
+
+      <div class="input-row">
+        <input class="ip-input" id="ip-home" type="text" placeholder="192.168.1.100 or 127.0.0.1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <button class="go-btn" id="go-home" type="button" aria-label="Connect">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+          </svg>
+        </button>
       </div>
-    </div>
-
-    <div class="section" id="sec-last">
-      <div class="card">
-        <div class="label" id="lbl-last">Last session</div>
-        <button class="server" id="btn-last"></button>
-        <button class="btn btn-primary" id="btn-connect-last">Connect</button>
-      </div>
-      <button class="btn" id="btn-scan-last">Scan other servers</button>
-    </div>
-
-    <div class="section" id="sec-scanning">
-      <div class="card">
-        <div class="muted" id="scan-label">Scanning network...</div>
-        <div class="progress-bg"><div class="progress" id="progress"></div></div>
-        <div class="muted" id="progress-text">0%</div>
-      </div>
-    </div>
-
-    <div class="section" id="sec-results">
-      <div class="label" id="results-title">Servers found</div>
-      <div class="server-list" id="server-list"></div>
-      <button class="btn" id="btn-retry-results">Scan again</button>
-    </div>
-
-    <div class="section" id="sec-notfound">
-      <div class="card">
-        <div class="label" id="lbl-notfound">No server found</div>
-        <div class="muted" id="lbl-nf-hint">Ensure ZipZapper server is running (port 47821).</div>
-        <div class="input-row">
-          <input class="ip" id="ip-nf" placeholder="192.168.1.100 or 127.0.0.1" />
-          <button class="go" id="go-nf">Go</button>
-        </div>
-      </div>
-      <button class="btn" id="btn-retry-nf">Scan again</button>
-    </div>
-
-    <div class="utils">
-      <button class="util-btn" id="btn-lang">EN / RU</button>
-      <button class="util-btn" id="btn-theme">Theme</button>
-      <button class="util-btn" id="btn-lite">Lite Mode</button>
     </div>
   </div>
 
-  <script>
-    const sections = ["home", "last", "scanning", "results", "notfound"];
-    let lastUrl = null;
-    const I18N = {
-      en: {
-        sub: "Local Hub", connect: "Connect", scan: "Scan network", go: "Go",
-        last: "Last session", connectBtn: "Connect", scanOther: "Scan other servers",
-        scanning: "Scanning network...", foundOne: "Server found", foundMany: "Servers found",
-        scanAgain: "Scan again", nf: "No server found", nfHint: "Ensure ZipZapper server is running (port 47821).",
-        dark: "Theme: Dark", amoled: "Theme: AMOLED", light: "Theme: Light"
-      },
-      ru: {
-        sub: "Локальный хаб", connect: "Подключение", scan: "Найти сервер в сети", go: "Войти",
-        last: "Прошлая сессия", connectBtn: "Подключиться", scanOther: "Найти другой сервер",
-        scanning: "Поиск серверов...", foundOne: "Найден сервер", foundMany: "Найдено серверов",
-        scanAgain: "Искать снова", nf: "Сервер не найден", nfHint: "Убедитесь, что сервер ZipZapper запущен (порт 47821).",
-        dark: "Тема: Тёмная", amoled: "Тема: AMOLED", light: "Тема: Светлая"
-      }
-    };
+  <div class="section" id="sec-last">
+    <div class="card">
+      <h2 class="card-title" id="lbl-last">Last session</h2>
+      <p class="card-sub" id="lbl-last-sub">Reconnect to your saved hub</p>
+      <button class="server-row" id="last-row" type="button">
+        <svg class="icon-host" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+        </svg>
+        <span class="srv-line" id="last-ip">—</span>
+        <svg class="icon-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </button>
+      <button class="btn btn-primary" id="btn-connect-last" type="button">
+        <span id="txt-connect-last">Connect</span>
+      </button>
+      <button class="btn btn-danger-ghost" id="btn-forget-last" type="button">Forget saved server</button>
+    </div>
 
-    function getLang() {
-      return localStorage.getItem("lang") === "ru" ? "ru" : "en";
+    <button class="btn btn-ghost" id="btn-scan-last" type="button">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <span id="txt-scan-last">Scan other servers</span>
+    </button>
+
+    <div class="divider" id="lbl-or-last">or enter IP manually</div>
+    <div class="input-row">
+      <input class="ip-input" id="ip-last" type="text" placeholder="192.168.1.100 or 127.0.0.1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <button class="go-btn" id="go-last" type="button" aria-label="Connect">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="section" id="sec-connecting">
+    <div class="card">
+      <div class="status-row">
+        <div class="spinner"></div>
+        <span id="connect-label">Connecting…</span>
+      </div>
+      <div class="info-box info">
+        <strong id="lbl-conn-title">Establishing secure connection</strong>
+        <span id="lbl-conn-srv">Server:</span> <span id="connect-host">—</span><br>
+        <span id="lbl-conn-hint">Press Ctrl+Shift+O anytime to return to server discovery.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="section" id="sec-scanning">
+    <div class="card">
+      <div class="status-row">
+        <div class="spinner"></div>
+        <span id="scan-label">Scanning network…</span>
+      </div>
+      <div class="progress-wrap"><div class="progress-fill" id="prog-fill"></div></div>
+      <div class="pct" id="prog-pct">0 %</div>
+    </div>
+  </div>
+
+  <div class="section" id="sec-results">
+    <div class="card">
+      <div class="label" id="results-label">Servers found</div>
+      <div class="server-list" id="server-list"></div>
+      <button class="btn btn-ghost" id="btn-retry-results" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.51"/>
+        </svg>
+        <span id="txt-retry-results">Scan again</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="section" id="sec-notfound">
+    <div class="card">
+      <div class="info-box warn">
+        <strong id="lbl-nf-title">No server found</strong>
+        <span id="lbl-nf-desc">Make sure ZipZapper is running on this PC or the same local network (port 47821).</span>
+      </div>
+
+      <div class="divider" id="lbl-manual-nf">Enter IP manually</div>
+      <div class="input-row">
+        <input class="ip-input" id="ip-nf" type="text" placeholder="192.168.1.100 or 127.0.0.1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <button class="go-btn" id="go-nf" type="button" aria-label="Connect">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+          </svg>
+        </button>
+      </div>
+
+      <button class="btn btn-accent-ghost" id="btn-retry-nf" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.51"/>
+        </svg>
+        <span id="txt-retry-nf">Scan again</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="controls-row">
+    <div class="lang-wrap">
+      <button type="button" class="theme-toggle-panel" id="lang-menu-btn">
+        <span id="lang-switch-text">Language</span>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      </button>
+      <div class="lang-dropdown" id="lang-dropdown">
+        <div class="lang-item" data-lang-code="en"><svg class="lang-flag" viewBox="0 0 18 13" aria-hidden="true"><rect width="18" height="13" fill="#fff"/><rect y="0" width="18" height="1" fill="#dc2626"/><rect y="2" width="18" height="1" fill="#dc2626"/><rect y="4" width="18" height="1" fill="#dc2626"/><rect y="6" width="18" height="1" fill="#dc2626"/><rect y="8" width="18" height="1" fill="#dc2626"/><rect y="10" width="18" height="1" fill="#dc2626"/><rect y="12" width="18" height="1" fill="#dc2626"/><rect width="8" height="7" fill="#1e3a8a"/><circle cx="1.8" cy="1.75" r="0.45" fill="#fff"/><circle cx="4" cy="1.75" r="0.45" fill="#fff"/><circle cx="6.2" cy="1.75" r="0.45" fill="#fff"/><circle cx="2.9" cy="3.5" r="0.45" fill="#fff"/><circle cx="5.1" cy="3.5" r="0.45" fill="#fff"/><circle cx="1.8" cy="5.25" r="0.45" fill="#fff"/><circle cx="4" cy="5.25" r="0.45" fill="#fff"/><circle cx="6.2" cy="5.25" r="0.45" fill="#fff"/></svg> English</div>
+        <div class="lang-item" data-lang-code="ru"><svg class="lang-flag" viewBox="0 0 18 13" aria-hidden="true"><rect y="0" width="18" height="4.34" fill="#fff"/><rect y="4.33" width="18" height="4.34" fill="#2563eb"/><rect y="8.66" width="18" height="4.34" fill="#dc2626"/></svg> Русский</div>
+      </div>
+    </div>
+
+    <div class="theme-seg-wrap" id="theme-seg" role="radiogroup" aria-label="Theme" data-theme="dark">
+      <div class="theme-seg-thumb" aria-hidden="true"></div>
+      <button type="button" class="theme-seg-btn" data-theme-val="dark" title="Dark" aria-label="Dark"><svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+      <button type="button" class="theme-seg-btn" data-theme-val="amoled" title="AMOLED" aria-label="AMOLED"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a6 6 0 0 0 0 18z" fill="currentColor"/></svg></button>
+      <button type="button" class="theme-seg-btn" data-theme-val="light" title="Light" aria-label="Light"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button>
+    </div>
+
+    <button type="button" class="theme-toggle-panel" id="lite-btn" role="switch" aria-checked="false">
+      <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <span id="lite-switch-text">Lite Mode</span>
+      <span class="zz-switch" aria-hidden="true"><span class="zz-switch-thumb"></span></span>
+    </button>
+  </div>
+
+  <div class="tutorial-card">
+    <div class="tutorial-head">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <span id="lbl-tut-title">Desktop Quick Guide</span>
+    </div>
+    <div class="tutorial-steps">
+      <div class="tutorial-step">
+        <span class="step-num">1</span>
+        <div class="step-body">
+          <span class="step-title" id="tut-s1-t">Auto-discover on this PC or Wi-Fi</span>
+          <span class="step-desc" id="tut-s1-d">Click Scan network to find an active ZipZapper hub locally (127.0.0.1) or on your local subnet.</span>
+        </div>
+      </div>
+      <div class="tutorial-step">
+        <span class="step-num">2</span>
+        <div class="step-body">
+          <span class="step-title" id="tut-s2-t">Connect over VPN or custom IP</span>
+          <span class="step-desc" id="tut-s2-d">Using Tailscale, ZeroTier, WireGuard, or another subnet? Type the host IP or ip:port in the address field.</span>
+        </div>
+      </div>
+      <div class="tutorial-step">
+        <span class="step-num">3</span>
+        <div class="step-body">
+          <span class="step-title" id="tut-s3-t">One-time certificate trust</span>
+          <span class="step-desc" id="tut-s3-d">On the first connection to a hub, confirm its SHA-256 fingerprint once; future sessions connect automatically.</span>
+        </div>
+      </div>
+    </div>
+    <div class="tutorial-keys">
+      <span class="key-chip"><kbd>Ctrl+Shift+O</kbd> <span id="tut-k-switch">Switch server</span></span>
+      <span class="key-chip"><kbd>F5</kbd> <span id="tut-k-reload">Reload</span></span>
+      <span class="key-chip"><kbd>Alt+←</kbd> <span id="tut-k-back">Back</span></span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var SECTIONS = ['home', 'last', 'connecting', 'scanning', 'results', 'notfound'];
+  var lastUrl = null;
+  var currentSection = 'home';
+  var scanPct = 0;
+  var lastServers = [];
+
+  var I18N = {
+    en: {
+      tagline: 'Find your ZipZapper hub on this PC or network',
+      connect_home: 'Connect to server',
+      scan_net: 'Scan network',
+      or_manual: 'or enter IP manually',
+      ip_ph: '192.168.1.100 or 127.0.0.1',
+      last_session: 'Last session',
+      last_sub: 'Reconnect to your saved hub',
+      connect_btn: 'Connect',
+      forget_last: 'Forget saved server',
+      scan_other: 'Scan other servers',
+      connecting: 'Connecting…',
+      conn_target: 'Connecting to {h}…',
+      conn_title: 'Establishing secure connection',
+      conn_srv: 'Server:',
+      conn_hint: 'Press Ctrl+Shift+O anytime to return to server discovery.',
+      scanning: 'Scanning network…',
+      scanning_pct: 'Scanning network… ({p}%)',
+      found_one: '1 server found',
+      found_many: '{n} servers found',
+      online_word: 'online',
+      scan_again: 'Scan again',
+      nf_title: 'No server found',
+      nf_desc: 'Make sure ZipZapper is running on this PC or the same local network (port 47821).',
+      manual_nf: 'Enter IP manually',
+      lang_btn: 'Language',
+      lite_btn: 'Lite Mode',
+      dark_title: 'Dark theme',
+      amoled_title: 'AMOLED theme',
+      light_title: 'Light theme',
+      err_prefix: 'Connection failed: ',
+      tut_title: 'Desktop Quick Guide',
+      tut_s1_t: 'Auto-discover on this PC or Wi-Fi',
+      tut_s1_d: 'Click Scan network to find an active ZipZapper hub locally (127.0.0.1) or on your local subnet.',
+      tut_s2_t: 'Connect over VPN or custom IP',
+      tut_s2_d: 'Using Tailscale, ZeroTier, WireGuard, or another subnet? Type the host IP or ip:port in the address field.',
+      tut_s3_t: 'One-time certificate trust',
+      tut_s3_d: 'On the first connection to a hub, confirm its SHA-256 fingerprint once; future sessions connect automatically.',
+      k_switch: 'Switch server',
+      k_reload: 'Reload',
+      k_back: 'Back'
+    },
+    ru: {
+      tagline: 'Найдите хаб ZipZapper на этом ПК или в локальной сети',
+      connect_home: 'Подключение к серверу',
+      scan_net: 'Сканировать сеть',
+      or_manual: 'или введите IP вручную',
+      ip_ph: '192.168.1.100 или 127.0.0.1',
+      last_session: 'Прошлая сессия',
+      last_sub: 'Переподключение к сохранённому хабу',
+      connect_btn: 'Подключиться',
+      forget_last: 'Забыть сохранённый сервер',
+      scan_other: 'Искать другие серверы',
+      connecting: 'Подключение…',
+      conn_target: 'Подключение к {h}…',
+      conn_title: 'Устанавливается защищённое соединение',
+      conn_srv: 'Сервер:',
+      conn_hint: 'Нажмите Ctrl+Shift+O в любой момент, чтобы вернуться к выбору сервера.',
+      scanning: 'Сканирование сети…',
+      scanning_pct: 'Сканирование сети… ({p}%)',
+      found_one: 'Найден 1 сервер',
+      found_many: 'Найдено серверов: {n}',
+      online_word: 'онлайн',
+      scan_again: 'Искать снова',
+      nf_title: 'Сервер не найден',
+      nf_desc: 'Убедитесь, что ZipZapper запущен на этом ПК или в одной локальной сети (порт 47821).',
+      manual_nf: 'Ввести IP вручную',
+      lang_btn: 'Язык',
+      lite_btn: 'Упрощ. режим',
+      dark_title: 'Тёмная тема',
+      amoled_title: 'AMOLED тема',
+      light_title: 'Светлая тема',
+      err_prefix: 'Не удалось подключиться: ',
+      tut_title: 'Краткое руководство',
+      tut_s1_t: 'Автопоиск на этом ПК и в Wi-Fi',
+      tut_s1_d: 'Нажмите «Сканировать сеть», чтобы найти запущенный хаб локально (127.0.0.1) или в вашей подсети.',
+      tut_s2_t: 'Подключение через VPN или прямой IP',
+      tut_s2_d: 'Используете Tailscale, ZeroTier, WireGuard или другую подсеть? Введите IP-адрес или адрес:порт вручную.',
+      tut_s3_t: 'Разовое доверие сертификату',
+      tut_s3_d: 'При первом входе подтвердите короткий SHA-256 отпечаток сертификата — дальше вход будет автоматическим.',
+      k_switch: 'Сменить сервер',
+      k_reload: 'Обновить',
+      k_back: 'Назад'
     }
+  };
 
-    function getTheme() {
-      const th = localStorage.getItem("theme") || "dark";
-      return (th === "light" || th === "amoled") ? th : "dark";
+  function getLang() {
+    try { return localStorage.getItem('lang') === 'ru' ? 'ru' : 'en'; } catch (e) { return 'en'; }
+  }
+  function getTheme() {
+    try {
+      var t = localStorage.getItem('theme') || 'dark';
+      return (t === 'amoled' || t === 'light') ? t : 'dark';
+    } catch (e) { return 'dark'; }
+  }
+  function isLite() {
+    try { return localStorage.getItem('lite_mode') === '1'; } catch (e) { return false; }
+  }
+  function t(key) {
+    var d = I18N[getLang()] || I18N.en;
+    return d[key] || I18N.en[key] || key;
+  }
+
+  function showOnly(name) {
+    currentSection = name;
+    for (var i = 0; i < SECTIONS.length; i++) {
+      var el = document.getElementById('sec-' + SECTIONS[i]);
+      if (el) el.classList.toggle('active', SECTIONS[i] === name);
     }
+  }
 
-    function escapeHtml(s) {
-      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  function clearError() {
+    var b = document.getElementById('err-banner');
+    if (b) {
+      b.textContent = '';
+      b.classList.remove('show');
     }
+  }
 
-    function applyUi() {
-      const d = I18N[getLang()];
-      const th = getTheme();
-      document.documentElement.lang = getLang();
-      document.documentElement.classList.toggle("light-mode", th === "light");
-      document.documentElement.classList.toggle("amoled-mode", th === "amoled");
-      document.getElementById("lbl-sub").textContent = d.sub;
-      document.getElementById("lbl-connect").textContent = d.connect;
-      document.getElementById("btn-scan-home").textContent = d.scan;
-      document.getElementById("go-home").textContent = d.go;
-      document.getElementById("lbl-last").textContent = d.last;
-      document.getElementById("btn-connect-last").textContent = d.connectBtn;
-      document.getElementById("btn-scan-last").textContent = d.scanOther;
-      document.getElementById("btn-retry-results").textContent = d.scanAgain;
-      document.getElementById("lbl-notfound").textContent = d.nf;
-      document.getElementById("lbl-nf-hint").textContent = d.nfHint;
-      document.getElementById("go-nf").textContent = d.go;
-      document.getElementById("btn-retry-nf").textContent = d.scanAgain;
-      document.getElementById("btn-theme").textContent = d[th];
-      document.getElementById("btn-lang").textContent = getLang().toUpperCase();
-      const lite = localStorage.getItem("lite_mode") === "1";
-      document.documentElement.classList.toggle("lite-mode", lite);
-      document.getElementById("btn-lite").textContent = getLang() === "ru"
-        ? (lite ? "Слабые устр.: ВКЛ" : "Слабые устр.")
-        : (lite ? "Lite: ON" : "Lite Mode");
+  function showError(msg) {
+    var b = document.getElementById('err-banner');
+    if (b) {
+      b.textContent = t('err_prefix') + String(msg || '');
+      b.classList.add('show');
     }
+  }
 
-    function show(name) {
-      sections.forEach((s) => {
-        const el = document.getElementById("sec-" + s);
-        if (el) el.classList.toggle("active", s === name);
+  function applyThemeUi() {
+    var th = getTheme();
+    document.documentElement.classList.remove('light-mode', 'amoled-mode');
+    if (th === 'light') document.documentElement.classList.add('light-mode');
+    else if (th === 'amoled') document.documentElement.classList.add('amoled-mode');
+    var seg = document.getElementById('theme-seg');
+    if (seg) {
+      seg.setAttribute('data-theme', th);
+      seg.querySelectorAll('.theme-seg-btn').forEach(function(btn) {
+        var active = btn.getAttribute('data-theme-val') === th;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-checked', active ? 'true' : 'false');
       });
     }
+  }
 
-    function connectManualFrom(inputId) {
-      const el = document.getElementById(inputId);
-      const raw = (el.value || "").trim();
-      if (!raw) return;
-      const ip = raw.replace(/^https?:\/\//, "").replace(/\/$/, "");
-      if (!ip) return;
-      window.ZZDesktop.connectManual(ip);
+  function applyLiteUi() {
+    var on = isLite();
+    document.documentElement.classList.toggle('lite-mode', on);
+    var btn = document.getElementById('lite-btn');
+    if (btn) {
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-checked', on ? 'true' : 'false');
     }
+  }
 
-    function setProgress(pct) {
-      const d = I18N[getLang()];
-      document.getElementById("progress").style.width = pct + "%";
-      document.getElementById("progress-text").textContent = pct + "%";
-      document.getElementById("scan-label").textContent = d.scanning + " " + pct + "%";
+  function applyLangUi() {
+    var lang = getLang();
+    document.documentElement.lang = lang;
+    var map = {
+      'lbl-tagline': 'tagline',
+      'lbl-connect-home': 'connect_home',
+      'txt-scan-home': 'scan_net',
+      'lbl-or-home': 'or_manual',
+      'lbl-last': 'last_session',
+      'lbl-last-sub': 'last_sub',
+      'txt-connect-last': 'connect_btn',
+      'btn-forget-last': 'forget_last',
+      'txt-scan-last': 'scan_other',
+      'lbl-or-last': 'or_manual',
+      'lbl-conn-title': 'conn_title',
+      'lbl-conn-srv': 'conn_srv',
+      'lbl-conn-hint': 'conn_hint',
+      'txt-retry-results': 'scan_again',
+      'lbl-nf-title': 'nf_title',
+      'lbl-nf-desc': 'nf_desc',
+      'lbl-manual-nf': 'manual_nf',
+      'txt-retry-nf': 'scan_again',
+      'lang-switch-text': 'lang_btn',
+      'lite-switch-text': 'lite_btn',
+      'lbl-tut-title': 'tut_title',
+      'tut-s1-t': 'tut_s1_t',
+      'tut-s1-d': 'tut_s1_d',
+      'tut-s2-t': 'tut_s2_t',
+      'tut-s2-d': 'tut_s2_d',
+      'tut-s3-t': 'tut_s3_t',
+      'tut-s3-d': 'tut_s3_d',
+      'tut-k-switch': 'k_switch',
+      'tut-k-reload': 'k_reload',
+      'tut-k-back': 'k_back'
+    };
+    Object.keys(map).forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = t(map[id]);
+    });
+    ['ip-home', 'ip-last', 'ip-nf'].forEach(function(id) {
+      var inp = document.getElementById(id);
+      if (inp) inp.placeholder = t('ip_ph');
+    });
+    var connHost = document.getElementById('connect-host')?.textContent || '—';
+    document.getElementById('connect-label').textContent =
+      (connHost && connHost !== '—') ? t('conn_target').replace('{h}', connHost) : t('connecting');
+    document.getElementById('scan-label').textContent =
+      scanPct > 0 ? t('scanning_pct').replace('{p}', String(scanPct)) : t('scanning');
+    document.querySelectorAll('#lang-dropdown .lang-item[data-lang-code]').forEach(function(item) {
+      item.classList.toggle('active', item.getAttribute('data-lang-code') === lang);
+    });
+    document.querySelectorAll('.theme-seg-btn').forEach(function(b) {
+      var v = b.getAttribute('data-theme-val');
+      if (v === 'dark') b.title = t('dark_title');
+      else if (v === 'amoled') b.title = t('amoled_title');
+      else if (v === 'light') b.title = t('light_title');
+    });
+    if (lastServers.length > 0) {
+      renderServerResults(lastServers);
     }
+  }
 
-    window.ZZDesktop.onEvent((evt) => {
-      const d = I18N[getLang()];
-      if (evt.type === "set-state") {
-        show(evt.state);
-      } else if (evt.type === "show-last-server") {
-        lastUrl = evt.url;
-        document.getElementById("btn-last").textContent = evt.ip || lastUrl;
-        show("last");
-      } else if (evt.type === "scan-progress") {
-        setProgress(evt.pct || 0);
-      } else if (evt.type === "show-servers") {
-        const list = document.getElementById("server-list");
-        list.innerHTML = "";
-        const servers = evt.servers || [];
-        document.getElementById("results-title").textContent =
-          servers.length === 1 ? d.foundOne : `${d.foundMany} (${servers.length})`;
-        servers.forEach((item) => {
-          const url = typeof item === "string" ? item : item.url;
-          const host = String(url || "").replace(/^https?:\/\//, "").replace(/:\d+\/?$/, "");
-          const meta = (item && typeof item === "object")
-            ? `${item.os || "?"} · ${item.users_online ?? "?"}/${item.users_total ?? "?"}`
-            : "";
-          const btn = document.createElement("button");
-          btn.className = "server";
-          btn.innerHTML = meta
-            ? `${escapeHtml(host)} <span class="dim">· ${escapeHtml(meta)}</span>`
-            : escapeHtml(host);
-          btn.onclick = () => window.ZZDesktop.connect(url);
-          list.appendChild(btn);
-        });
-        show("results");
+  function formatServerHost(srv) {
+    if (typeof srv === 'string') {
+      try {
+        var us = new URL(srv);
+        return us.port && us.port !== '443' ? (us.hostname + ':' + us.port) : us.hostname;
+      } catch (e) { return srv; }
+    }
+    var ip = String(srv.ip || srv.host || '');
+    if (!ip && srv.url) {
+      try {
+        var u = new URL(srv.url);
+        ip = u.port && u.port !== '443' ? (u.hostname + ':' + u.port) : u.hostname;
+      } catch (e) { ip = String(srv.url || ''); }
+    }
+    return ip;
+  }
+
+  function formatServerMeta(srv) {
+    if (!srv || typeof srv !== 'object') return '';
+    if (srv.meta) return String(srv.meta);
+    var parts = [];
+    if (srv.os && srv.os !== '?') parts.push(String(srv.os));
+    if (typeof srv.users_online === 'number' || typeof srv.users_total === 'number') {
+      var uo = Number(srv.users_online || 0);
+      var ut = Number(srv.users_total || 0);
+      parts.push(uo + '/' + ut);
+    }
+    return parts.join(' · ');
+  }
+
+  function renderServerResults(arr) {
+    var list = document.getElementById('server-list');
+    if (!list) return;
+    list.innerHTML = '';
+    document.getElementById('results-label').textContent =
+      arr.length === 1 ? t('found_one') : t('found_many').replace('{n}', String(arr.length));
+    arr.forEach(function(srv) {
+      var row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'server-row';
+      var srvUrl = typeof srv === 'string' ? srv : (srv.url || '');
+      var ip = formatServerHost(srv);
+      var meta = formatServerMeta(srv);
+      var iconSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      iconSvg.setAttribute('class', 'icon-host');
+      iconSvg.setAttribute('width', '18');
+      iconSvg.setAttribute('height', '18');
+      iconSvg.setAttribute('viewBox', '0 0 24 24');
+      iconSvg.setAttribute('fill', 'none');
+      iconSvg.setAttribute('stroke', 'currentColor');
+      iconSvg.setAttribute('stroke-width', '2');
+      iconSvg.setAttribute('stroke-linecap', 'round');
+      iconSvg.setAttribute('stroke-linejoin', 'round');
+      var rectEl = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      rectEl.setAttribute('x', '2');
+      rectEl.setAttribute('y', '3');
+      rectEl.setAttribute('width', '20');
+      rectEl.setAttribute('height', '14');
+      rectEl.setAttribute('rx', '2');
+      var pathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      pathEl.setAttribute('d', 'M8 21h8M12 17v4');
+      iconSvg.appendChild(rectEl);
+      iconSvg.appendChild(pathEl);
+
+      var span = document.createElement('span');
+      span.className = 'srv-line';
+      span.appendChild(document.createTextNode(ip));
+      if (meta) {
+        var dimSpan = document.createElement('span');
+        dimSpan.className = 'srv-dim';
+        dimSpan.textContent = ' · ' + meta;
+        span.appendChild(dimSpan);
+      }
+
+      var arrSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      arrSvg.setAttribute('class', 'icon-arrow');
+      arrSvg.setAttribute('width', '14');
+      arrSvg.setAttribute('height', '14');
+      arrSvg.setAttribute('viewBox', '0 0 24 24');
+      arrSvg.setAttribute('fill', 'none');
+      arrSvg.setAttribute('stroke', 'currentColor');
+      arrSvg.setAttribute('stroke-width', '2');
+      arrSvg.setAttribute('stroke-linecap', 'round');
+      arrSvg.setAttribute('stroke-linejoin', 'round');
+      var poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      poly.setAttribute('points', '9 18 15 12 9 6');
+      arrSvg.appendChild(poly);
+
+      row.appendChild(iconSvg);
+      row.appendChild(span);
+      row.appendChild(arrSvg);
+      row.addEventListener('click', function() {
+        clearError();
+        showConnecting(ip || srvUrl);
+        if (window.ZZDesktop) window.ZZDesktop.connect(srvUrl);
+      });
+      list.appendChild(row);
+    });
+  }
+
+  function showConnecting(targetDisplay) {
+    var hostEl = document.getElementById('connect-host');
+    var lblEl = document.getElementById('connect-label');
+    if (hostEl) hostEl.textContent = targetDisplay || '—';
+    if (lblEl) {
+      lblEl.textContent = targetDisplay ? t('conn_target').replace('{h}', targetDisplay) : t('connecting');
+    }
+    showOnly('connecting');
+  }
+
+  function doScan() {
+    clearError();
+    scanPct = 0;
+    document.getElementById('prog-fill').style.width = '0%';
+    document.getElementById('prog-pct').textContent = '0 %';
+    document.getElementById('scan-label').textContent = t('scanning');
+    if (window.ZZDesktop) window.ZZDesktop.scan();
+  }
+
+  function doRetry() {
+    clearError();
+    scanPct = 0;
+    document.getElementById('prog-fill').style.width = '0%';
+    document.getElementById('prog-pct').textContent = '0 %';
+    document.getElementById('scan-label').textContent = t('scanning');
+    if (window.ZZDesktop) window.ZZDesktop.retry();
+  }
+
+  function doManual(inputId) {
+    var inp = document.getElementById(inputId);
+    var val = (inp ? inp.value : '').trim();
+    if (!val) {
+      if (inp) {
+        inp.style.animation = 'shake .35s ease';
+        setTimeout(function() { inp.style.animation = ''; }, 380);
+        inp.focus();
+      }
+      return;
+    }
+    clearError();
+    var cleaned = val.replace(/^https?:/i, '').replace(/^\/+/, '').replace(/\/.*$/, '');
+    showConnecting(cleaned);
+    if (window.ZZDesktop) window.ZZDesktop.connectManual(cleaned);
+  }
+
+  document.getElementById('btn-scan-home').addEventListener('click', doScan);
+  document.getElementById('btn-scan-last').addEventListener('click', doScan);
+  document.getElementById('btn-retry-results').addEventListener('click', doRetry);
+  document.getElementById('btn-retry-nf').addEventListener('click', doRetry);
+  document.getElementById('last-row').addEventListener('click', function() {
+    if (!lastUrl) return;
+    clearError();
+    showConnecting(document.getElementById('last-ip').textContent || lastUrl);
+    if (window.ZZDesktop) window.ZZDesktop.connect(lastUrl);
+  });
+  document.getElementById('btn-connect-last').addEventListener('click', function() {
+    if (!lastUrl) return;
+    clearError();
+    showConnecting(document.getElementById('last-ip').textContent || lastUrl);
+    if (window.ZZDesktop) window.ZZDesktop.connect(lastUrl);
+  });
+  document.getElementById('btn-forget-last').addEventListener('click', function() {
+    clearError();
+    lastUrl = null;
+    if (window.ZZDesktop) window.ZZDesktop.forgetLastServer();
+  });
+  document.getElementById('go-home').addEventListener('click', function() { doManual('ip-home'); });
+  document.getElementById('go-last').addEventListener('click', function() { doManual('ip-last'); });
+  document.getElementById('go-nf').addEventListener('click', function() { doManual('ip-nf'); });
+
+  ['ip-home', 'ip-last', 'ip-nf'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') doManual(id);
+      });
+    }
+  });
+
+  document.getElementById('lang-menu-btn').addEventListener('click', function(e) {
+    e.stopPropagation();
+    var dd = document.getElementById('lang-dropdown');
+    var btn = document.getElementById('lang-menu-btn');
+    var rect = btn.getBoundingClientRect();
+    var spaceBelow = window.innerHeight - rect.bottom;
+    if (spaceBelow < 120) dd.classList.add('drop-up');
+    else dd.classList.remove('drop-up');
+    dd.classList.toggle('show');
+  });
+
+  document.querySelectorAll('#lang-dropdown .lang-item[data-lang-code]').forEach(function(item) {
+    item.addEventListener('click', function() {
+      var code = item.getAttribute('data-lang-code') === 'ru' ? 'ru' : 'en';
+      try { localStorage.setItem('lang', code); } catch (e) {}
+      document.getElementById('lang-dropdown').classList.remove('show');
+      applyLangUi();
+    });
+  });
+
+  document.querySelectorAll('#theme-seg .theme-seg-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var val = btn.getAttribute('data-theme-val') || 'dark';
+      try { localStorage.setItem('theme', val); } catch (e) {}
+      applyThemeUi();
+    });
+  });
+
+  document.getElementById('lite-btn').addEventListener('click', function() {
+    var next = !isLite();
+    try { localStorage.setItem('lite_mode', next ? '1' : '0'); } catch (e) {}
+    applyLiteUi();
+  });
+
+  document.addEventListener('click', function(e) {
+    var dd = document.getElementById('lang-dropdown');
+    if (dd && !e.target.closest('#lang-menu-btn') && !e.target.closest('.lang-dropdown')) {
+      dd.classList.remove('show');
+    }
+  });
+
+  if (window.ZZDesktop) {
+    window.ZZDesktop.onEvent(function(evt) {
+      if (!evt || !evt.type) return;
+      if (evt.type === 'set-state') {
+        if (evt.state === 'scanning') {
+          scanPct = 0;
+          document.getElementById('prog-fill').style.width = '0%';
+          document.getElementById('prog-pct').textContent = '0 %';
+          document.getElementById('scan-label').textContent = t('scanning');
+        }
+        showOnly(evt.state || 'home');
+      } else if (evt.type === 'connect-failed') {
+        var detail = evt.errorDesc || (evt.errorCode ? 'Error ' + evt.errorCode : 'Connection error');
+        var msg = evt.errorUrl ? (detail + ' (' + evt.errorUrl + ')') : detail;
+        showError(msg);
+        if (currentSection === 'connecting') {
+          showOnly(lastUrl ? 'last' : 'home');
+        }
+      } else if (evt.type === 'show-last-server') {
+        lastUrl = evt.url || null;
+        var hostText = evt.ip || evt.url || '—';
+        if (evt.url) {
+          try {
+            var u = new URL(evt.url);
+            hostText = u.port && u.port !== '443' ? (u.hostname + ':' + u.port) : u.hostname;
+          } catch (e) {}
+        }
+        document.getElementById('last-ip').textContent = hostText;
+        showOnly('last');
+      } else if (evt.type === 'scan-progress') {
+        var p = Math.max(0, Math.min(100, Number(evt.pct) || 0));
+        scanPct = p;
+        document.getElementById('prog-fill').style.width = p + '%';
+        document.getElementById('prog-pct').textContent = p + ' %';
+        document.getElementById('scan-label').textContent =
+          p > 0 ? t('scanning_pct').replace('{p}', String(p)) : t('scanning');
+      } else if (evt.type === 'show-servers') {
+        lastServers = Array.isArray(evt.servers) ? evt.servers : [];
+        renderServerResults(lastServers);
+        showOnly('results');
       }
     });
+  }
 
-    document.getElementById("btn-scan-home").onclick = () => { show("scanning"); setProgress(0); window.ZZDesktop.scan(); };
-    document.getElementById("btn-scan-last").onclick = () => { show("scanning"); setProgress(0); window.ZZDesktop.scan(); };
-    document.getElementById("btn-retry-results").onclick = () => { show("scanning"); setProgress(0); window.ZZDesktop.retry(); };
-    document.getElementById("btn-retry-nf").onclick = () => { show("scanning"); setProgress(0); window.ZZDesktop.retry(); };
-    document.getElementById("go-home").onclick = () => connectManualFrom("ip-home");
-    document.getElementById("go-nf").onclick = () => connectManualFrom("ip-nf");
-    document.getElementById("btn-last").onclick = () => lastUrl && window.ZZDesktop.connect(lastUrl);
-    document.getElementById("btn-connect-last").onclick = () => lastUrl && window.ZZDesktop.connect(lastUrl);
-    document.getElementById("btn-lang").onclick = () => {
-      localStorage.setItem("lang", getLang() === "ru" ? "en" : "ru");
-      applyUi();
-    };
-    document.getElementById("btn-theme").onclick = () => {
-      const cur = getTheme();
-      const next = cur === "dark" ? "amoled" : (cur === "amoled" ? "light" : "dark");
-      localStorage.setItem("theme", next);
-      applyUi();
-    };
-    document.getElementById("btn-lite").onclick = () => {
-      localStorage.setItem("lite_mode", localStorage.getItem("lite_mode") === "1" ? "0" : "1");
-      applyUi();
-    };
-
-    document.getElementById("ip-home").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") connectManualFrom("ip-home");
-    });
-    document.getElementById("ip-nf").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") connectManualFrom("ip-nf");
-    });
-
-    applyUi();
-    window.ZZDesktop.pageReady();
-  </script>
+  applyThemeUi();
+  applyLiteUi();
+  applyLangUi();
+  if (window.ZZDesktop) window.ZZDesktop.pageReady();
+  else showOnly('home');
+  window.addEventListener('pageshow', function(e) {
+    if (e.persisted && window.ZZDesktop) window.ZZDesktop.pageReady();
+  });
+})();
+</script>
 </body>
 </html>

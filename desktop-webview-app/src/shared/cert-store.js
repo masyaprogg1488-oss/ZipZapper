@@ -22,22 +22,33 @@ function ensureDir(filePath) {
 function readStore() {
   const p = getStorePath();
   try {
-    if (!fs.existsSync(p)) return { fingerprints: {}, lastServer: null };
+    if (!fs.existsSync(p)) return { fingerprints: {}, spki: {}, lastServer: null };
     const raw = fs.readFileSync(p, "utf8");
     const parsed = JSON.parse(raw);
     return {
-      fingerprints: parsed.fingerprints || {},
-      lastServer: parsed.lastServer || null
+      fingerprints: parsed && typeof parsed.fingerprints === "object" && parsed.fingerprints ? parsed.fingerprints : {},
+      spki: parsed && typeof parsed.spki === "object" && parsed.spki ? parsed.spki : {},
+      lastServer: typeof parsed?.lastServer === "string" ? parsed.lastServer : null
     };
   } catch {
-    return { fingerprints: {}, lastServer: null };
+    return { fingerprints: {}, spki: {}, lastServer: null };
   }
 }
 
 function writeStore(data) {
   const p = getStorePath();
   ensureDir(p);
-  fs.writeFileSync(p, JSON.stringify(data, null, 2), "utf8");
+  const payload = JSON.stringify(data, null, 2);
+  const tmp = p + ".tmp";
+  try {
+    fs.writeFileSync(tmp, payload, "utf8");
+    fs.renameSync(tmp, p);
+  } catch {
+    fs.writeFileSync(p, payload, "utf8");
+    try {
+      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+    } catch {}
+  }
 }
 
 module.exports = {

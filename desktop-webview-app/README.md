@@ -4,19 +4,28 @@ Native Electron desktop wrapper for your ZipZapper hub — clean standalone wind
 
 ## Features
 
-- **Cross-platform desktop support**: Windows, Linux, and macOS (including native macOS application/edit menus so `Cmd+C`, `Cmd+V`, `Cmd+A`, and `Cmd+Q` work seamlessly).
-- **Multi-network discovery**: Scans localhost, all active Wi-Fi/Ethernet subnets, Tailscale (`100.64.0.0/10`), and VPN (`26.0.0.0/8`) interfaces on ports `47821` and `5000`, plus manual `host:port` connection.
-- **TOFU TLS pinning**: Computes exact DER X.509 SHA-256 fingerprints (`crypto.X509Certificate`), asks for confirmation on first connect or certificate rotation, and auto-accepts matching fingerprints thereafter.
+- **Single Portable `.exe` on Windows**: Packages into one standalone `ZipZapper.exe` (`electron-builder --win portable`) with no installer or extra DLL folders.
+- **Cross-platform desktop support**: Windows, Linux, and macOS (native macOS menus + `Ctrl+Shift+O` / `Cmd+Shift+O` and **Change server** sidebar button).
+- **Multi-network discovery**: Scans localhost, active Wi-Fi/Ethernet subnets (prioritized ahead of VM/WSL bridges), Tailscale (`100.64.0.0/10`), and VPN (`26.0.0.0/8`) interfaces on ports `47821` and `5000`, plus manual `host:port` connection.
+- **Resilient reconnect & TOFU TLS pinning**: Computes exact DER X.509 SHA-256 fingerprints (`crypto.X509Certificate`), saves pinned stores atomically, prevents blank black screens if an IP goes offline, and auto-allows WebRTC microphone/clipboard permissions.
 - **Unified UX**: Local discovery screen (`src/ui/loading.html`) supports **Dark**, **AMOLED**, and **Light** themes as well as **EN / RU** localization.
-- **Sandboxed navigation**: Exposes preload IPC only to the local discovery screen and restricts in-app navigation to your selected private/VPN HTTPS server.
 
-## Run
+## Run from Source
 
 ```bash
 cd desktop-webview-app
 npm install
 npm start
 ```
+
+## Build Single Portable `ZipZapper.exe` (Windows)
+
+```powershell
+cd desktop-webview-app
+powershell -ExecutionPolicy Bypass -File .\build-win-exe.ps1
+```
+
+Outputs a single self-contained file: `desktop-webview-app/dist/ZipZapper.exe`.
 
 ## Certificate Store Locations
 

@@ -45,7 +45,7 @@ Turn any PC, home server, Mac, Linux box, or Android phone into a fast, encrypte
 | **Messenger & Calls** | Global room + private DMs, 30-day ephemeral chat attachments, collapsible archive/torrent previews, live typing indicators & unread counters, jump-to-unread control, replies, edits, reactions, pins, stickers, screenshot paste, P2P WebRTC voice calls |
 | **Adaptive Security & Quotas** | Zero-Docker encrypted session vault (`Fernet + HMAC`, Windows `icacls` / POSIX `0600`), homoglyph/lookalike username guard, IP-bound bans, hardware auto-tuning (`minimal_safe` -> `extreme_server`), `15 GB` per-user quotas (with unlimited toggles), RAM-first anti-zip-bomb/SFX/polyglot shield, Windows Defender helper & **VirusTotal** (`<= 200 MB`) widget |
 | **Unified UX Everywhere** | **Dark**, **AMOLED** (`#000000` true black), and **Light** themes, **Lite Mode**, **EN / RU** localization, unified GPU slide-in sidebars, slim cross-browser scrollbars & scroll-synced card hover effects across all pages |
-| **True Cross-Platform** | One-click server launchers for **Windows**, **Linux**, **macOS**, and **Android (Termux)**; browser/PWA web UI everywhere + Flutter client ([`mobile/`](mobile/)) for **Android / iOS** |
+| **True Cross-Platform** | One-click launchers for **Windows**, **Linux**, **macOS**, and **Android (Termux)**; native shells for **Desktop (Electron)**, **Android (WebView)**, and **Android / iOS (Flutter)** + Safari PWA |
 
 ---
 
@@ -139,11 +139,26 @@ Changes made on **any** page automatically apply across `/`, `/chat`, `/security
 
 ## Native & Mobile Clients
 
-### 1. Web & PWA Client — Windows, Linux, macOS, Android & iOS
+### 1. Desktop App — Windows, Linux & macOS ([`desktop-webview-app/`](desktop-webview-app/))
 
-The full interface runs directly in any modern browser (`https://<LAN-IP>:47821`) and supports **Add to Home Screen (PWA)** on **iPhone / iPad** and **Android** with safe-area padding, media streaming, chunked uploads, and WebRTC calls.
+Clean Electron shell without browser chrome, featuring multi-subnet LAN/Tailscale/VPN discovery (ports `47821` and `5000`), native macOS menu & clipboard shortcuts, and DER X.509 SHA-256 + SPKI certificate pinning (TOFU). Portable Windows `.exe` builder: `desktop-webview-app/build-win-exe.ps1`.
 
-### 2. Flutter Cross-Platform Client — Android & iOS ([`mobile/`](mobile/))
+```bash
+cd desktop-webview-app
+npm install
+npm start
+```
+
+Details: [`desktop-webview-app/README.md`](desktop-webview-app/README.md).
+
+### 2. Android WebView App ([`android-app/`](android-app/))
+
+Lightweight native Kotlin wrapper with fast parallel Wi-Fi/VPN scanner, automatic TOFU + SPKI SSL pinning (no WebView SSL warning screens), camera/microphone/file upload support, hardware Back navigation, and Dark / AMOLED / Light discovery UI.
+
+- Build in Android Studio (`Open -> android-app/`) or run `./gradlew assembleRelease`.
+- Details: [`android-app/README.md`](android-app/README.md).
+
+### 3. Flutter Cross-Platform Client — Android & iOS ([`mobile/`](mobile/))
 
 Lightweight Flutter scaffold supporting **Android** and **iOS** ([`mobile/ios/Runner/Info.plist`](mobile/ios/Runner/Info.plist) included), mDNS + subnet discovery on port `47821`, synchronous RFC 6234 SHA-256 DER X.509 pinning, shared vault AES-256-GCM file transfers, Dual Auth (`login` & `password`), Dark / AMOLED / Light themes, and Lite Mode.
 
@@ -312,6 +327,8 @@ ZipZapper/
 │   ├── chat.html               # Real-time messenger & WebRTC calls
 │   ├── security.html           # Sessions, 2FA, trusted devices & login approvals
 │   └── login.html              # Sign-in / invite registration & cert fingerprint view
+├── desktop-webview-app/        # Electron desktop client (Windows, Linux, macOS)
+├── android-app/                # Native Android Kotlin WebView client
 ├── mobile/                     # Flutter mobile client (Android & iOS)
 ├── scripts/
 │   ├── install-windows.ps1     # Background Docker/Redis helper for Windows
