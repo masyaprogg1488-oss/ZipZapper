@@ -407,6 +407,12 @@ def _remove_redis_container():
     _docker_run(['rm', '-f', 'zipzapper-redis'])
 
 
+def stop_redis_docker():
+    if not _docker_running():
+        return False
+    return _docker_run(['stop', 'zipzapper-redis']).returncode == 0
+
+
 def _start_redis_docker():
     if not _docker_running():
         return False
@@ -800,7 +806,28 @@ def _find_docker_desktop():
     return None
 
 
+def _find_docker_app_mac():
+    cands = [
+        '/Applications/Docker.app',
+        os.path.expanduser('~/Applications/Docker.app'),
+    ]
+    for c in cands:
+        if os.path.isdir(c):
+            return c
+    return None
+
+
 def start_docker_desktop(quiet=False):
+    if is_macos():
+        app_p = _find_docker_app_mac()
+        if not app_p:
+            return False
+        try:
+            subprocess.Popen(['open', '-a', app_p], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            log('Launching Docker.app on macOS...', quiet)
+            return True
+        except OSError:
+            return False
     exe = _find_docker_desktop()
     if not exe:
         return False
@@ -859,8 +886,16 @@ def _run_installer_script(quiet=False):
 
 
 def ensure_docker(quiet=False, install=False, wait=True):
+    if is_macos():
+        if _docker_running():
+            log('Docker OK', quiet)
+            return True
+        if start_docker_desktop(quiet) and wait and wait_for_docker(45, quiet):
+            log('Docker engine ready', quiet)
+            return True
+        return False
     if not is_windows():
-        return True
+        return _docker_running() or True
     exe = _docker_cmd()
     if exe:
         if _docker_running():
@@ -986,6 +1021,7 @@ def classify_ip(ip):
 
 def gather_ip_names():
     names = {'127.0.0.1', 'localhost'}
+    skip_if_re = re.compile(r'^(?:lo|docker\d*|br-|veth|virbr|vboxnet|vmnet)', re.I)
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
             s.settimeout(0.8)
@@ -994,16 +1030,10 @@ def gather_ip_names():
     except OSError:
         pass
     try:
-        hostname = socket.gethostname()
-        for info in socket.getaddrinfo(hostname, None, socket.AF_INET):
-            names.add(info[4][0])
-    except OSError:
-        pass
-    try:
         if os.name == 'nt':
             out = subprocess.run(
                 ['powershell', '-NoProfile', '-Command',
-                 "(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '169.254*' }).IPAddress"],
+                 "(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '169.254*' -and $_.InterfaceAlias -notmatch 'vEthernet|WSL|Hyper-V|VirtualBox|VMware|Docker|Loopback' }).IPAddress"],
                 capture_output=True, text=True, timeout=8, stdin=subprocess.DEVNULL,
             )
             if out.returncode == 0:
@@ -1011,6 +1041,10 @@ def gather_ip_names():
                     line = line.strip()
                     if line and re.match(r'^\d+\.\d+\.\d+\.\d+$', line):
                         names.add(line)
+            if len(names) <= 2:
+                hostname = socket.gethostname()
+                for info in socket.getaddrinfo(hostname, None, socket.AF_INET):
+                    names.add(info[4][0])
         else:
             if shutil.which('ip'):
                 out = subprocess.run(
@@ -1018,10 +1052,16 @@ def gather_ip_names():
                     capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL,
                 )
                 if out.returncode == 0:
-                    for m in re.finditer(r'\binet\s+(\d+\.\d+\.\d+\.\d+)', out.stdout):
-                        ip_str = m.group(1)
-                        if not ip_str.startswith('169.254.'):
-                            names.add(ip_str)
+                    for line in out.stdout.splitlines():
+                        parts = line.split()
+                        ifname = parts[1] if len(parts) > 1 else ''
+                        if skip_if_re.match(ifname):
+                            continue
+                        m = re.search(r'\binet\s+(\d+\.\d+\.\d+\.\d+)', line)
+                        if m:
+                            ip_str = m.group(1)
+                            if not ip_str.startswith('169.254.'):
+                                names.add(ip_str)
             if is_macos() and shutil.which('ipconfig'):
                 for iface in ('en0', 'en1', 'bridge100'):
                     out = subprocess.run(
@@ -1032,7 +1072,7 @@ def gather_ip_names():
                         ip_str = out.stdout.strip()
                         if re.match(r'^\d+\.\d+\.\d+\.\d+$', ip_str) and not ip_str.startswith('169.254.'):
                             names.add(ip_str)
-            if not is_macos() and shutil.which('hostname'):
+            if len(names) <= 2 and not is_macos() and shutil.which('hostname'):
                 out = subprocess.run(
                     ['hostname', '-I'],
                     capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL,
@@ -1041,7 +1081,7 @@ def gather_ip_names():
                     for part in out.stdout.split():
                         if re.match(r'^\d+\.\d+\.\d+\.\d+$', part) and not part.startswith('169.254.'):
                             names.add(part)
-            if shutil.which('ifconfig'):
+            if len(names) <= 2 and shutil.which('ifconfig'):
                 out = subprocess.run(
                     ['ifconfig'],
                     capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL,
@@ -1203,7 +1243,9 @@ def print_urls():
 
 def run_infra(quiet=False):
     ensure_python(quiet)
-    if is_windows() and not redis_alive() and os.getenv('AUTO_DOCKER_REDIS', '0').strip().lower() in ('1', 'true', 'yes'):
+    load_dotenv_early()
+    disable_docker = os.getenv('DISABLE_DOCKER_REDIS', '0').strip().lower() in ('1', 'true', 'yes')
+    if not disable_docker and is_windows() and not redis_alive() and os.getenv('AUTO_DOCKER_REDIS', '0').strip().lower() in ('1', 'true', 'yes'):
         ensure_docker(quiet, install=False, wait=True)
     ensure_redis(quiet, install=False)
     return 0
@@ -1220,7 +1262,8 @@ def run_autostart(quiet=True):
     load_dotenv_early()
     if not ensure_pip(quiet):
         return 1
-    if is_windows() and not redis_alive() and os.getenv('AUTO_DOCKER_REDIS', '0').strip().lower() in ('1', 'true', 'yes'):
+    disable_docker = os.getenv('DISABLE_DOCKER_REDIS', '0').strip().lower() in ('1', 'true', 'yes')
+    if not disable_docker and is_windows() and not redis_alive() and os.getenv('AUTO_DOCKER_REDIS', '0').strip().lower() in ('1', 'true', 'yes'):
         ensure_docker(quiet, install=False, wait=True)
     ensure_redis(quiet, install=False)
     try_firewall(quiet)

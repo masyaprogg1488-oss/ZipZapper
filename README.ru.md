@@ -45,7 +45,7 @@
 | **Мессенджер и звонки** | Общий чат + ЛС, эфемерные вложения чата (автоочистка 30 дней отдельно от облака), превью архивов/торрентов/кода со сворачиваемыми папками, статус «печатает» и живые счётчики непрочитанных, кнопка перехода к новым сообщениям и голосовые звонки WebRTC |
 | **Максимальная защита без Docker** | Шифрованное локальное хранилище сессий (`Fernet + HMAC`, права `icacls` / `0600`), защита от регистрации логинов-двойников, баны по IP, автоподбор лимитов под железо (`minimal_safe` -> `extreme_server`), квота `15 ГБ` (и безлимит), анти-zip-бомб/SFX/полиглот-щит, исключения Defender и **VirusTotal** (`<= 200 МБ`) |
 | **Единый UX на всех страницах** | Темы **Тёмная**, **AMOLED** (`#000000`) и **Светлая**, **Режим для слабых устройств**, **RU / EN**, единые плавные боковые панели, тонкие кроссбраузерные скроллбары и синхронизированный со скроллом 3D-эффект карточек |
-| **Все платформы** | Автозапуск одной командой для **Windows**, **Linux**, **macOS** и **Android (Termux)**; клиенты для **Desktop (Electron)**, **Android (WebView)** и **Android / iOS (Flutter)** |
+| **Все платформы** | Автозапуск одной командой для **Windows**, **Linux**, **macOS** и **Android (Termux)**; веб-PWA клиент (браузер/iOS/Android/Desktop) и Flutter-клиент ([`mobile/`](mobile/)) для **Android / iOS** |
 
 ---
 
@@ -133,37 +133,23 @@
 
 - **3 темы оформления**: **Тёмная** (`#05070a`), **AMOLED** (`#000000` — чистый чёрный для OLED-экранов) и **Светлая** (`#f1f5f9`).
 - **Режим для слабых устройств (`Lite Mode`)**: Отключает тяжёлые `backdrop-filter` размытия, декоративные свечения и лишние анимации ради плавной работы на бюджетных смартфонах и старых ноутбуках.
-- **Адаптация под смартфоны и iOS**: Поддержка вырезов экрана (`safe-area-inset`), удобная колонка заметок без узких карточек на телефонах и корректные мета-теги WebKit/PWA.
+- **Адаптация под смартфоны, macOS и iOS**: на **MacBook (`macOS`)** сервер запускается полноценно через `python3 panel.py --autostart` (Apple Silicon и Intel, `venv`, `brew`/Docker, TLS 1.3 до 825 дней для совместимости с Apple). На **iPhone / iPad (`iOS`)** без джейлбрейка нельзя держать в фоне постоянный Python-демон, поэтому iPhone подключается как клиент к хабу на ПК / Mac / Linux через **Safari («На экран „Домой“» / PWA)** с поддержкой вырезов (`safe-area-inset`) и одной колонки заметок либо через заготовку на **Flutter** в [`mobile/`](mobile/).
 
 ---
 
 ## Нативные и мобильные клиенты
 
-### 1. Desktop-клиент — Windows, Linux и macOS ([`desktop-webview-app/`](desktop-webview-app/))
+### 1. Веб-интерфейс и PWA — Windows, Linux, macOS, Android и iOS
 
-Нативная оболочка на Electron без браузерных панелей: автопоиск хаба по всем подсетям LAN/Tailscale/VPN (порты `47821` и `5000`), системное меню и хоткеи `Cmd+C/V/A/Q` на macOS, TOFU-пиннинг DER X.509 SHA-256 отпечатка сертификата.
+Основной клиент работает прямо в браузере (Chrome, Safari, Firefox, Edge) по `https://<IP>:47821` и поддерживается на любой ОС, включая добавление на главный экран (**PWA**) на **iPhone** и **Android** без установки сторонних приложений.
 
-```bash
-cd desktop-webview-app
-npm install
-npm start
-```
+### 2. Кроссплатформенный Flutter-клиент — Android и iOS ([`mobile/`](mobile/))
 
-Подробнее: [`desktop-webview-app/README.md`](desktop-webview-app/README.md).
-
-### 2. Android WebView-клиент ([`android-app/`](android-app/))
-
-Лёгкое Kotlin-приложение с быстрым параллельным сканером Wi‑Fi/VPN, автоматическим TOFU-пиннингом самоподписанного TLS (без окон ошибок SSL), поддержкой камеры, микрофона и выбора файлов, корректной навигацией кнопкой «Назад» и темами Dark / AMOLED / Light.
-
-- Сборка через Android Studio (`Open -> android-app/`) или `./gradlew assembleRelease`.
-- Подробнее: [`android-app/README.md`](android-app/README.md).
-
-### 3. Кроссплатформенный Flutter-клиент — Android и iOS ([`mobile/`](mobile/))
-
-Нативный клиент на Flutter для **Android** и **iOS** (включая [`mobile/ios/Runner/Info.plist`](mobile/ios/Runner/Info.plist)): поиск сервера через mDNS и сканирование подсети на порту `47821`, синхронный пиннинг SHA-256 сертификата (RFC 6234), совместимое AES-256-GCM шифрование общего хранилища, оба режима входа (`login` и `password`), темы Dark / AMOLED / Light и Lite Mode.
+Лёгкая заготовка нативного клиента на Flutter для **Android** и **iOS** (включая [`mobile/ios/Runner/Info.plist`](mobile/ios/Runner/Info.plist)): поиск сервера через mDNS и сканирование подсети на порту `47821`, синхронный пиннинг SHA-256 сертификата (RFC 6234), совместимое AES-256-GCM шифрование общего хранилища, оба режима входа (`login` и `password`), темы Dark / AMOLED / Light и упрощённый режим.
 
 ```bash
 cd mobile
+flutter create . --platforms=ios,android
 flutter pub get
 flutter run
 ```
@@ -326,8 +312,6 @@ ZipZapper/
 │   ├── chat.html               # Мессенджер реального времени и звонки WebRTC
 │   ├── security.html           # Центр безопасности: сессии, 2FA, доверенные устройства
 │   └── login.html              # Страница входа / регистрации и проверки отпечатка TLS
-├── desktop-webview-app/        # Нативный Electron-клиент (Windows, Linux, macOS)
-├── android-app/                # Нативный Android WebView-клиент (Kotlin)
 ├── mobile/                     # Мобильный Flutter-клиент (Android и iOS)
 ├── scripts/
 │   ├── install-windows.ps1     # Фоновый запуск Docker/Redis для Windows

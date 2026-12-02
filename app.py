@@ -701,7 +701,7 @@ def _sync_env_modes_if_changed(force=False):
         with _auth_mode_lock:
             _current_auth_mode = norm_m
         os.environ['AUTH_MODE'] = norm_m
-    for sync_k in ('E2EE_REQUIRED', 'QUOTA_UNLIMITED_ALL', 'VIRUSTOTAL_API_KEY', 'HW_PRESET'):
+    for sync_k in ('E2EE_REQUIRED', 'QUOTA_UNLIMITED_ALL', 'VIRUSTOTAL_API_KEY', 'HW_PRESET', 'DISABLE_DOCKER_REDIS'):
         if sync_k in parsed:
             os.environ[sync_k] = parsed[sync_k]
 
@@ -955,6 +955,7 @@ def _try_promote_to_live_redis(force=False, allow_docker_boot=False):
     global _using_redis_fallback, REDIS_URL, _last_redis_promote_check
     if not _using_redis_fallback:
         return True
+    _sync_env_modes_if_changed()
     disable_docker = os.getenv('DISABLE_DOCKER_REDIS', '0').strip().lower() in ('1', 'true', 'yes')
     now = time.time()
     if not force and (now - _last_redis_promote_check) < 6.0:
@@ -1561,6 +1562,7 @@ def build_hub_identity():
         'os': detect_server_os(),
         'users_total': len(user_list),
         'users_online': online_count,
+        'fingerprint': get_cert_fingerprint() or '',
     }
 
 
@@ -4566,13 +4568,25 @@ def _write_tls_cert_and_key(names, private_key, cert_file, key_file):
     return clean_names
 
 
+def _cert_is_usable(cert_file, min_remaining_days=30):
+    try:
+        with open(cert_file, 'rb') as fh:
+            cert_obj = x509.load_pem_x509_certificate(fh.read())
+        exp = getattr(cert_obj, 'not_valid_after_utc', None)
+        if exp is None:
+            exp = cert_obj.not_valid_after.replace(tzinfo=timezone.utc)
+        return exp > datetime.now(timezone.utc) + timedelta(days=min_remaining_days)
+    except Exception:
+        return False
+
+
 def ensure_tls_cert(cert_file=None, key_file=None, force_regen=False, quiet=False):
     c_path = cert_file or CERT_PATH
     k_path = key_file or KEY_PATH
     want_names = gather_ip_names()
     regen = force_regen or os.getenv('REGEN_TLS_CERT', '0').lower() in ('1', 'true', 'yes')
     if not os.path.exists(c_path) or not os.path.exists(k_path):
-        pk = _load_or_create_tls_key(k_path, force_new=True)
+        pk = _load_or_create_tls_key(k_path, force_new=False)
         used = _write_tls_cert_and_key(want_names, pk, c_path, k_path)
         if not quiet:
             print(f'[TLS] Certificate created for: {", ".join(used)}')
@@ -4584,10 +4598,13 @@ def ensure_tls_cert(cert_file=None, key_file=None, force_regen=False, quiet=Fals
     else:
         _chmod_private(k_path, 0o600)
         existing_sans = _read_cert_sans(c_path)
-        missing = [n for n in want_names if _is_ip_literal(n) and n not in existing_sans]
-        if not existing_sans or missing:
-            if not quiet and missing:
-                print(f'[TLS] New network addresses {missing} — updating certificate SANs')
+        has_base = ('127.0.0.1' in existing_sans and 'localhost' in existing_sans)
+        want_non_loopback = [n for n in want_names if _is_ip_literal(n) and n != '127.0.0.1']
+        existing_non_loopback = [n for n in existing_sans if _is_ip_literal(n) and n != '127.0.0.1']
+        usable = _cert_is_usable(c_path)
+        if not usable or not existing_sans or not has_base or (want_non_loopback and not existing_non_loopback):
+            if not quiet:
+                print('[TLS] Updating certificate SANs with existing server key')
             pk = _load_or_create_tls_key(k_path, force_new=False)
             _write_tls_cert_and_key(want_names, pk, c_path, k_path)
     return get_cert_fingerprint(c_path)
@@ -5901,6 +5918,7 @@ def api_config():
     err = validate_session_account()
     mode = get_auth_mode()
     base = {
+        'authenticated': err is None,
         'lan_mode': LAN_MODE,
         'auth_mode': mode,
         'no_registration': mode == 'login',
@@ -5915,6 +5933,7 @@ def api_config():
         return jsonify(base)
     return jsonify({
         **base,
+        'user': session['user'].upper(),
         'is_admin': user_is_admin(session['user']),
         'storage': get_user_quota_info(session['user']),
         'hardware': {
@@ -6327,32 +6346,54 @@ def register():
 
         users = load_db(USERS_FILE, {})
         existing_canon = resolve_username_case(u, users)
+        claiming_passwordless = False
+        existing_rec = {}
         if existing_canon in users:
-            return jsonify({
-                "status": "error",
-                "code": "username_taken",
-                "msg": "Это имя уже занято — войдите в существующий аккаунт или выберите другой логин.",
-            }), 409
-        similar_user = find_similar_existing_username(u, users)
-        if similar_user:
-            return jsonify({
-                "status": "error",
-                "code": "username_similar",
-                "msg": "Это имя слишком похоже на уже существующего пользователя — выберите более уникальное имя.",
-            }), 409
-        users[u] = {
-            "password": pwd_hashed,
-            "banned": False,
-            "ban_reason": "",
-            "muted_until": 0,
-            "mute_reason": "",
-            "is_admin": False,
-        }
+            existing_rec = users.get(existing_canon)
+            if isinstance(existing_rec, dict) and not existing_rec.get('banned', False) and not (existing_rec.get('password') or '').strip():
+                claiming_passwordless = True
+            else:
+                return jsonify({
+                    "status": "error",
+                    "code": "username_taken",
+                    "msg": "Это имя уже занято — войдите в существующий аккаунт или выберите другой логин.",
+                }), 409
+        if not claiming_passwordless:
+            similar_user = find_similar_existing_username(u, users)
+            if similar_user:
+                return jsonify({
+                    "status": "error",
+                    "code": "username_similar",
+                    "msg": "Это имя слишком похоже на уже существующего пользователя — выберите более уникальное имя.",
+                }), 409
+        target_u = existing_canon if claiming_passwordless else u
+        if claiming_passwordless:
+            rec = dict(existing_rec)
+            rec["password"] = pwd_hashed
+            rec["banned"] = bool(rec.get("banned", False))
+            rec["ban_reason"] = rec.get("ban_reason", "")
+            rec["muted_until"] = rec.get("muted_until", 0)
+            rec["mute_reason"] = rec.get("mute_reason", "")
+            rec["is_admin"] = bool(rec.get("is_admin", False))
+            rec["two_factor"] = True
+            users[target_u] = rec
+        else:
+            users[target_u] = {
+                "password": pwd_hashed,
+                "banned": False,
+                "ban_reason": "",
+                "muted_until": 0,
+                "mute_reason": "",
+                "is_admin": False,
+            }
+        u = target_u
         save_db(USERS_FILE, users)
 
         invites.remove(inv)
         save_db(INVITES_FILE, invites)
 
+    if claiming_passwordless:
+        revoke_all_user_sessions(u)
     _failed_login_pop(ip)
     record_user_ip(u, ip)
 
@@ -6533,7 +6574,9 @@ def api_security_sessions():
     return jsonify({
         'auth_mode': mode,
         'username': me,
+        'is_admin': user_is_admin(me),
         'no_registration': mode == 'login',
+        'hub': build_hub_identity(),
         'has_password': bool(rec.get('password')),
         'sessions': list_user_sessions(me, session.get('sid')),
         'trusted_devices': list_trusted_devices(me),
@@ -6911,6 +6954,7 @@ def sync_all():
         "user": session['user'].upper(),
         "is_admin": user_is_admin(user, users_db),
         "admin_users": [u for u, r in users_db.items() if r.get('is_admin')],
+        "hub": build_hub_identity(),
         "storage": get_user_quota_info(user, users_db=users_db, meta_db=raw_meta, notes_db=raw_notes),
         "chat_unread_total": chat_unread_total,
         "chat_unreads": chat_unreads,

@@ -86,6 +86,14 @@
         .theme-toggle-panel { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); cursor: pointer; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); color: var(--text); margin-bottom: 8px; }
         .theme-toggle-panel:hover { background: rgba(255,255,255,0.08); color: var(--accent); border-color: rgba(255,255,255,0.2); }
         .theme-toggle-panel.is-active { border-color: rgba(59, 130, 246, 0.45); color: var(--accent); background: rgba(59, 130, 246, 0.1); }
+        .panel-toggle-label { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+        .panel-toggle-label .icon { width: 16px; height: 16px; flex-shrink: 0; }
+        .zz-switch { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; width: 38px; height: 22px; border-radius: 999px; background: rgba(148, 163, 184, 0.28); border: 1px solid var(--border); transition: background 0.22s ease, border-color 0.22s ease; box-sizing: border-box; }
+        .zz-switch-thumb { position: absolute; left: 2px; top: 50%; transform: translateY(-50%) translateX(0); width: 16px; height: 16px; border-radius: 50%; background: #e2e8f0; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease; }
+        .theme-toggle-panel.is-active .zz-switch { background: var(--accent); border-color: var(--accent); }
+        .theme-toggle-panel.is-active .zz-switch-thumb { transform: translateY(-50%) translateX(16px); background: #ffffff; }
+        :root.light-mode .zz-switch { background: rgba(15, 23, 42, 0.16); border-color: rgba(15, 23, 42, 0.14); }
+        :root.light-mode .zz-switch-thumb { background: #ffffff; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25); }
         :root.light-mode .theme-toggle-panel { background: rgba(15,23,42,0.035); border-color: var(--border); }
         :root.light-mode .theme-toggle-panel:hover { background: rgba(15,23,42,0.07); border-color: rgba(15,23,42,0.16); }
         :root.light-mode header { background: rgba(255,255,255,0.9); border-bottom-color: var(--border); box-shadow: 0 4px 24px rgba(15,23,42,0.06); }
@@ -313,8 +321,22 @@
 
         .chat-main { flex: 1; background: var(--panel); border: 1px solid var(--border); border-radius: 20px; display: flex; flex-direction: column; overflow: hidden; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 15px 35px rgba(0,0,0,0.2); position: relative; transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); min-height: 0; }
 
-        .mobile-back-btn { display: none; background: none; border: none; color: var(--text); padding: 8px; cursor: pointer; border-radius: 10px; margin-right: 8px; }
-        .mobile-back-btn:hover { background: rgba(128,128,128,0.1); }
+        .mobile-back-btn {
+            display: none; width: 36px; height: 36px; min-width: 36px; min-height: 36px; max-width: 36px; max-height: 36px;
+            aspect-ratio: 1 / 1; border-radius: 50%; padding: 0; margin-right: 4px; box-sizing: border-box; flex: 0 0 36px;
+            background: rgba(128,128,128,0.06); border: 1px solid var(--border); color: var(--text); cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+        }
+        .mobile-back-btn .icon, .mobile-back-btn svg { width: 18px; height: 18px; display: block; margin: 0; }
+        .mobile-back-btn:hover, .mobile-back-btn:focus-visible {
+            background: rgba(59,130,246,0.12); border-color: rgba(59,130,246,0.45); color: var(--accent);
+        }
+        :root.light-mode .mobile-back-btn {
+            background: rgba(15,23,42,0.04); border-color: rgba(15,23,42,0.12);
+        }
+        :root.light-mode .mobile-back-btn:hover, :root.light-mode .mobile-back-btn:focus-visible {
+            background: rgba(37,99,235,0.1); border-color: rgba(37,99,235,0.42); color: var(--accent);
+        }
 
         .chat-header {
             padding: 12px 16px; background: rgba(128,128,128,0.02); border-bottom: 1px solid var(--border);
@@ -365,20 +387,32 @@
 
         .chat-header-search {
             --msg-search-mode-w: 32px;
-            --msg-search-h: 32px;
-            display: flex; align-items: center; background: transparent; border: 1px solid transparent;
-            border-radius: 16px; padding: 0; transition: all 0.3s; cursor: pointer;
-            height: var(--msg-search-h); flex-shrink: 0; position: relative; overflow: hidden; gap: 0;
+            --msg-search-h: 38px;
+            display: flex; align-items: center; background: rgba(128,128,128,0.06); border: 1px solid var(--border);
+            border-radius: 50%; padding: 0; transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1); cursor: pointer;
+            width: 38px; min-width: 38px; max-width: 38px; height: var(--msg-search-h); flex-shrink: 0;
+            position: relative; overflow: hidden; gap: 0; box-sizing: border-box;
+        }
+        .chat-header-search:not(.active):hover {
+            background: rgba(59,130,246,0.12); border-color: rgba(59,130,246,0.45); color: var(--accent);
+        }
+        :root.light-mode .chat-header-search:not(.active) {
+            background: rgba(15,23,42,0.04); border-color: rgba(15,23,42,0.12);
+        }
+        :root.light-mode .chat-header-search:not(.active):hover {
+            background: rgba(37,99,235,0.1); border-color: rgba(37,99,235,0.42); color: var(--accent);
         }
         .search-leading-slot {
-            flex: 0 0 32px; width: 32px; height: var(--msg-search-h);
+            flex: 0 0 36px; width: 36px; height: 36px;
             display: flex; align-items: center; justify-content: center; pointer-events: none;
         }
-        .search-leading-slot .icon { display: block; width: 16px; height: 16px; opacity: 0.75; }
+        .search-leading-slot .icon { display: block; width: 16px; height: 16px; opacity: 0.85; }
         .chat-header-search.active {
+            width: auto; max-width: none; border-radius: 16px;
             background: rgba(128,128,128,0.05); border-color: var(--border);
             padding-right: var(--msg-search-mode-w); min-width: 168px;
         }
+        .chat-header-search.active .search-leading-slot { height: var(--msg-search-h); }
         .chat-header-search input {
             background: none; border: none; color: var(--text); font-size: 0.85rem;
             width: 0; min-width: 0; flex: 0 0 auto; padding: 0; margin: 0; opacity: 0;
@@ -1365,9 +1399,24 @@
         .attach-card .del-btn:hover { background: var(--del); }
         .attach-card .file-info { font-size: 0.65rem; font-weight: 600; color: var(--text); padding: 4px; text-align: center; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(0,0,0,0.5); position: absolute; bottom: 0; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
 
-        .chat-input-wrapper { flex: 1; background: rgba(128,128,128,0.05); border: 1px solid var(--border); border-radius: 16px; transition: all 0.3s; position: relative; }
-        .chat-input-wrapper:focus-within { border-color: rgba(59, 130, 246, 0.5); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); }
-        .chat-input { width: 100%; border: none; background: none; color: var(--text); font-family: inherit; font-size: 0.95rem; padding: 14px 16px; resize: none; max-height: 120px; min-height: 48px; outline: none; }
+        .chat-input-wrapper {
+            flex: 1 1 0%; min-width: 0; min-height: 48px; height: auto; padding: 12px 16px;
+            background: rgba(128,128,128,0.05); border: 1px solid var(--border);
+            border-radius: 16px; transition: border-color 0.24s ease, box-shadow 0.24s ease, background-color 0.24s ease;
+            position: relative; display: flex; align-items: stretch; box-sizing: border-box; overflow: hidden;
+        }
+        .chat-input-wrapper:focus-within,
+        .chat-input-wrapper.is-expanded {
+            border-color: rgba(59, 130, 246, 0.5); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+        .chat-input {
+            width: 100%; border: none; background: none; color: var(--text); font-family: inherit;
+            font-size: 0.95rem; line-height: 22px; padding: 0; margin: 0; resize: none;
+            min-height: 22px; height: 22px; max-height: 46vh; outline: none; box-sizing: border-box;
+            overflow-y: hidden; display: block;
+            transition: height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .chat-input-wrapper.is-expanded .chat-input { overflow-y: auto; }
         .chat-input-area.input-muted-global,
         .chat-input-area.zz-field-locked { cursor: not-allowed; }
         .chat-input-area.input-muted-global .chat-input-wrapper,
@@ -2151,18 +2200,21 @@
                 width: calc(100% - 12px); height: calc(100% - 12px);
                 position: absolute; top: 6px; left: 6px; z-index: 10;
                 border-radius: 16px; border: 1px solid var(--border);
-                box-shadow: 0 8px 24px rgba(0,0,0,0.28); transition: transform 0.3s ease;
+                box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+                transform: translate3d(0, 0, 0); opacity: 1; will-change: transform, opacity;
+                transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease, background-color 0.28s ease, border-color 0.24s ease;
             }
             .chat-main {
                 width: calc(100% - 12px); height: calc(100% - 12px);
-                position: absolute; top: 6px; left: 6px; z-index: 5;
+                position: absolute; top: 6px; left: 6px; z-index: 15;
                 border-radius: 16px; border: 1px solid var(--border);
                 box-shadow: 0 8px 24px rgba(0,0,0,0.28);
-                transform: translateX(120%); transition: transform 0.3s ease;
+                transform: translate3d(104%, 0, 0); opacity: 0.92; pointer-events: none; will-change: transform, opacity;
+                transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease, background-color 0.28s ease, border-color 0.24s ease;
             }
 
-            .chat-sidebar.hidden-mobile { transform: translateX(-120%); }
-            .chat-main.active-mobile { transform: translateX(0); z-index: 20; }
+            .chat-sidebar.hidden-mobile { transform: translate3d(-104%, 0, 0); opacity: 0.72; pointer-events: none; }
+            .chat-main.active-mobile { transform: translate3d(0, 0, 0); opacity: 1; z-index: 20; pointer-events: auto; }
 
             .mobile-back-btn { display: flex; align-items: center; justify-content: center; }
             .content-area-wrapper, .chat-sidebar, .chat-main { overflow-x: hidden; max-width: 100%; }
@@ -2205,7 +2257,11 @@
             }
             .chat-header-search { flex: 0 0 auto; margin-left: auto; min-width: 0; }
             .chat-header-search:not(.active) {
-                width: 36px; min-width: 36px; max-width: 36px; flex: 0 0 36px;
+                --msg-search-h: 36px;
+                width: 36px; min-width: 36px; max-width: 36px; height: 36px; flex: 0 0 36px; border-radius: 50%;
+            }
+            .chat-header-search:not(.active) .search-leading-slot {
+                width: 34px; flex-basis: 34px; height: 34px;
             }
             .chat-header-search:not(.active) input { display: none; }
             .chat-header-search:not(.active) .clear-btn,
@@ -2299,14 +2355,14 @@
             }
             .side-panel { width: 280px; }
 
-            .chat-input-row { gap: 6px; align-items: center !important; }
+            .chat-input-row { gap: 6px; align-items: flex-end !important; }
             .chat-input-wrapper {
-                flex: 1 1 0%; min-width: 0; height: 44px; min-height: 44px; max-height: 120px;
-                display: flex; align-items: center; border-radius: 12px; overflow: hidden;
+                flex: 1 1 0%; min-width: 0; height: auto; min-height: 44px; max-height: none; padding: 11px 12px;
+                display: flex; align-items: stretch; border-radius: 14px; overflow: hidden; box-sizing: border-box;
             }
             .chat-input {
-                font-size: 0.88rem; padding: 12px 10px; margin: 0; min-height: 44px; height: 44px;
-                max-height: 116px; line-height: 20px; box-sizing: border-box;
+                font-size: 0.9rem; padding: 0; margin: 0; min-height: 20px; height: 20px;
+                max-height: 42dvh; line-height: 20px; box-sizing: border-box;
             }
             .chat-input::placeholder { line-height: 20px; opacity: 0.55; }
             html.zz-android-app .chat-input-area { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
@@ -2328,7 +2384,7 @@
             display: flex;
             gap: 12px;
             width: 100%;
-            align-items: center;
+            align-items: flex-end;
         }
         .btn-dashed {
             border-style: dashed;
@@ -2337,7 +2393,8 @@
             display: none;
         }
         .zz-android-only { display: none !important; }
-        html.zz-android-app .zz-android-only.side-nav-btn { display: flex !important; }
+        html.zz-android-app .zz-android-only.side-nav-btn,
+        html.zz-desktop-app .zz-android-only.side-nav-btn { display: flex !important; }
 
 
         ::-webkit-scrollbar { width: 7px; height: 7px; }
@@ -2404,7 +2461,7 @@ html {
     .zz-full-height { min-height: 100dvh; }
 }
 
-button:not(.logout-btn):not(.toggle-pwd-btn):not(.modal-close):not(.modal-close-main):not(.msg-action-btn):not(.cancel-action-btn):not(.pin-cycle-btn):not(.attach-btn):not(.send-toggle-btn):not(.attach-card .del-btn):not(.voice-preview-del):not(.chat-audio-playbtn):not(.lb-action-btn):not(.emoji-btn):not(.sticker-item):not(.msg-search-mode-toggle):not(.clear-btn):not(.chat-header-action-btn):not(.reaction-add-btn):not(.name-verify-emojis):not(.attach-source-item):not(.cloud-picker-sort-btn):not(.cloud-picker-sort-item):not(.call-accept-round):not(.call-decline-round):not(.call-mute-btn):not(.scroll-bottom-btn):not(.btn-square):not(.history-del), .nav-btn, .side-nav-btn, .tab-btn, .action-btn:not(.btn-square), .big-btn, a.side-nav-btn {
+button:not(.logout-btn):not(.toggle-pwd-btn):not(.mobile-back-btn):not(.modal-close):not(.modal-close-main):not(.msg-action-btn):not(.cancel-action-btn):not(.pin-cycle-btn):not(.attach-btn):not(.send-toggle-btn):not(.attach-card .del-btn):not(.voice-preview-del):not(.chat-audio-playbtn):not(.lb-action-btn):not(.emoji-btn):not(.sticker-item):not(.msg-search-mode-toggle):not(.clear-btn):not(.chat-header-action-btn):not(.reaction-add-btn):not(.name-verify-emojis):not(.attach-source-item):not(.cloud-picker-sort-btn):not(.cloud-picker-sort-item):not(.call-accept-round):not(.call-decline-round):not(.call-mute-btn):not(.scroll-bottom-btn):not(.btn-square):not(.history-del), .nav-btn, .side-nav-btn, .tab-btn, .action-btn:not(.btn-square), .big-btn, a.side-nav-btn {
     min-height: var(--zz-touch-min);
     touch-action: manipulation;
 }
@@ -2551,8 +2608,19 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
     border-radius: 12px;
 }
 input:focus-visible, textarea:focus-visible { outline: none; }
-body, header, .chat-sidebar, .chat-main, .modal-content {
+body, header, .modal-content {
     transition: background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, color 0.22s ease;
+}
+.chat-sidebar, .chat-main {
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease, background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, color 0.22s ease;
+}
+@keyframes chatPaneEnter {
+    0% { opacity: 0.28; transform: translate3d(14px, 0, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.chat-main.chat-pane-entering .chat-header-info,
+.chat-main.chat-pane-entering .chat-messages {
+    animation: chatPaneEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .theme-seg-wrap {
     position: relative;
@@ -2700,11 +2768,20 @@ html.lite-mode .vt-widget.vt-scanning .vt-ring-svg { animation: none !important;
 .chat-fv-dl-btn:hover { opacity: 0.92; }
 .chat-fv-summary { padding: 26px 18px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--dim); }
 .chat-fv-ext-badge { padding: 6px 14px; border-radius: 10px; background: rgba(59,130,246,0.14); color: var(--accent); font-weight: 800; font-size: 0.86rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.sidebar-user-card { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 8px; border-radius: 12px; background: rgba(128,128,128,0.06); border: 1px solid var(--border); color: var(--text); font-size: 0.82rem; font-weight: 700; min-width: 0; width: 100%; box-sizing: border-box; }
+.sidebar-user-icon { flex-shrink: 0; color: var(--accent); display: inline-flex; align-items: center; }
+.sidebar-user-icon svg { width: 15px; height: 15px; }
+.sidebar-user-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-user-admin { flex-shrink: 0; font-size: 0.62rem; font-weight: 800; color: #f59e0b; border: 1px solid rgba(245,158,11,0.35); background: rgba(245,158,11,0.1); padding: 1px 6px; border-radius: 6px; letter-spacing: 0.4px; }
 .storage-quota-card { padding: 10px 12px; margin-bottom: 10px; border-radius: 12px; background: rgba(128,128,128,0.06); border: 1px solid var(--border); font-size: 0.75rem; color: var(--dim); display: flex; flex-direction: column; gap: 6px; }
 .storage-quota-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--text); font-weight: 600; font-size: 0.76rem; }
 .storage-quota-bar { width: 100%; height: 5px; border-radius: 999px; background: rgba(148,163,184,0.18); overflow: hidden; }
 .storage-quota-fill { height: 100%; width: 0%; border-radius: 999px; background: var(--accent); transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
 .storage-quota-sub { font-size: 0.7rem; color: var(--dim); display: flex; justify-content: space-between; gap: 6px; }
+.sq-online-wrap { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.sq-online-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); flex-shrink: 0; box-shadow: 0 0 6px var(--success); }
+:root.lite-mode .sq-online-dot { box-shadow: none; }
+:root.light-mode .sidebar-user-card, :root.light-mode .storage-quota-card { background: rgba(15,23,42,0.035); border-color: rgba(15,23,42,0.1); }
 @media (max-width: 560px) {
     .vt-widget { flex-wrap: wrap; }
     .vt-actions { width: 100%; justify-content: flex-end; }
@@ -2728,10 +2805,16 @@ html.lite-mode .vt-widget.vt-scanning .vt-ring-svg { animation: none !important;
         <button type="button" class="side-nav-btn zz-android-only" id="android-change-server-btn" onclick="androidReturnToDiscovery()"><span class="icon" data-icon="globe"></span> <span data-i18n="change_server">Change server</span></button>
 
         <div class="panel-footer">
+            <div class="sidebar-user-card" id="chat-side-user-card" style="display:none;">
+                <span class="sidebar-user-icon icon" data-icon="user"></span>
+                <span class="sidebar-user-name" id="chat-side-user-name"></span>
+                <span class="sidebar-user-admin" id="chat-side-user-admin" style="display:none;">ADMIN</span>
+            </div>
             <div class="storage-quota-card" id="chat-storage-card" style="display:none;">
                 <div class="storage-quota-top"><span id="csq-used-label"></span><span id="csq-limit-label"></span></div>
                 <div class="storage-quota-bar" id="csq-bar-wrap"><div class="storage-quota-fill" id="csq-bar-fill"></div></div>
                 <div class="storage-quota-sub"><span id="csq-disk-free"></span></div>
+                <div class="storage-quota-sub" id="csq-devices-row" style="display:none;"><span class="sq-online-wrap"><span class="sq-online-dot"></span><span id="csq-devices-label"></span></span></div>
             </div>
             <div class="theme-toggle-panel" id="lang-menu-btn">
                 <span class="text-strong" data-i18n="lang_switch">Язык</span><span class="icon" data-icon="globe"></span>
@@ -2740,8 +2823,8 @@ html.lite-mode .vt-widget.vt-scanning .vt-ring-svg { animation: none !important;
                 <div class="lang-item" data-lang-code="en" onclick="setLang('en', event)"><svg class="lang-flag" viewBox="0 0 18 13" aria-hidden="true"><rect width="18" height="13" fill="#fff"/><rect y="0" width="18" height="1" fill="#dc2626"/><rect y="2" width="18" height="1" fill="#dc2626"/><rect y="4" width="18" height="1" fill="#dc2626"/><rect y="6" width="18" height="1" fill="#dc2626"/><rect y="8" width="18" height="1" fill="#dc2626"/><rect y="10" width="18" height="1" fill="#dc2626"/><rect y="12" width="18" height="1" fill="#dc2626"/><rect width="8" height="7" fill="#1e3a8a"/><circle cx="1.8" cy="1.75" r="0.45" fill="#fff"/><circle cx="4" cy="1.75" r="0.45" fill="#fff"/><circle cx="6.2" cy="1.75" r="0.45" fill="#fff"/><circle cx="2.9" cy="3.5" r="0.45" fill="#fff"/><circle cx="5.1" cy="3.5" r="0.45" fill="#fff"/><circle cx="1.8" cy="5.25" r="0.45" fill="#fff"/><circle cx="4" cy="5.25" r="0.45" fill="#fff"/><circle cx="6.2" cy="5.25" r="0.45" fill="#fff"/></svg> English</div>
                 <div class="lang-item" data-lang-code="ru" onclick="setLang('ru', event)"><svg class="lang-flag" viewBox="0 0 18 13" aria-hidden="true"><rect y="0" width="18" height="4.34" fill="#fff"/><rect y="4.33" width="18" height="4.34" fill="#2563eb"/><rect y="8.66" width="18" height="4.34" fill="#dc2626"/></svg> Русский</div>
             </div>
-            <div class="theme-toggle-panel" id="lite-mode-btn" onclick="toggleLiteMode()">
-                <span class="text-strong" data-i18n="lite_switch">Слабые устр.</span><span class="icon" data-icon="zap"></span>
+            <div class="theme-toggle-panel" id="lite-mode-btn" role="switch" aria-checked="false" tabindex="0" onclick="toggleLiteMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleLiteMode();}">
+                <span class="panel-toggle-label"><span class="icon" data-icon="zap"></span><span class="text-strong" data-i18n="lite_switch">Упрощ. режим</span></span><span class="zz-switch" aria-hidden="true"><span class="zz-switch-thumb"></span></span>
             </div>
             <div class="theme-seg-wrap" id="theme-seg" role="radiogroup" aria-label="Theme" data-theme="dark">
                 <div class="theme-seg-thumb" aria-hidden="true"></div>
@@ -3784,7 +3867,12 @@ html.lite-mode .vt-widget.vt-scanning .vt-ring-svg { animation: none !important;
         const IS_ANDROID_APP = /ZipZapper-Android/i.test(navigator.userAgent);
         let _lastMicErrorAt = 0;
 
+        function isDesktopAppShell() {
+            return !!(window.ZZDesktopShell && window.ZZDesktopShell.isDesktop);
+        }
+
         function initAndroidShell() {
+            if (isDesktopAppShell()) document.documentElement.classList.add('zz-desktop-app');
             if (!IS_ANDROID_APP) return;
             document.documentElement.classList.add('zz-android-app');
             let tries = 0;
@@ -3824,15 +3912,19 @@ html.lite-mode .vt-widget.vt-scanning .vt-ring-svg { animation: none !important;
                 const panel = document.getElementById('side-panel');
                 if (panel?.classList.contains('open')) toggleSidePanel();
             }
+            if (isDesktopAppShell()) {
+                window.ZZDesktopShell.returnToDiscovery();
+                return;
+            }
             if (!IS_ANDROID_APP) {
-                ZzUi.toast(dict['change_server_unavailable'] || 'Reconnect is only available in the Android app.', { type: 'error' });
+                ZzUi.toast(dict['change_server_unavailable'] || 'Reconnect is only available in the desktop or Android app.', { type: 'error' });
                 return;
             }
             if (window.ZZNative && zzHasNativeMethod('returnToDiscovery')) {
                 zzNativeInvoke('returnToDiscovery');
                 return;
             }
-            ZzUi.toast(dict['change_server_unavailable'] || 'Reconnect is only available in the Android app.', { type: 'error' });
+            ZzUi.toast(dict['change_server_unavailable'] || 'Reconnect is only available in the desktop or Android app.', { type: 'error' });
         }
 
         function normalizeVaultDownloadHref(href) {
@@ -6800,7 +6892,7 @@ html.lite-mode .vt-widget.vt-scanning .vt-ring-svg { animation: none !important;
                 "drop_files_here": "Drop files here to attach to chat"
             },
             ru: {
-                "cloud_notes": "Облако & Заметки", "messenger": "Мессенджер", "security": "Безопасность", "lang_switch": "Язык", "lite_switch": "Слабые устр.", "theme_switch": "Сменить тему", "theme_dark": "Тема: Тёмная", "theme_amoled": "Тема: AMOLED", "theme_light": "Тема: Светлая", "no_chats_available": "Нет доступных чатов", "select_user": "Выбрать", "logout": "ВЫХОД",
+                "cloud_notes": "Облако & Заметки", "messenger": "Мессенджер", "security": "Безопасность", "lang_switch": "Язык", "lite_switch": "Упрощ. режим", "theme_switch": "Сменить тему", "theme_dark": "Тема: Тёмная", "theme_amoled": "Тема: AMOLED", "theme_light": "Тема: Светлая", "no_chats_available": "Нет доступных чатов", "select_user": "Выбрать", "logout": "ВЫХОД",
                 "search_users": "Поиск чатов...", "global_chat": "Общий чат", "global_chat_not_e2e": "Общий чат (Не E2E)", "search_chat": "Поиск в чате...",
                 "loading": "Загрузка...", "type_msg": "Написать сообщение...", "reply": "Ответить", "forward": "Переслать", "online": "В сети", "status_idle": "Ожидание", "tab_new_message": "Новое сообщение", "recently": "Был(а) недавно",
                 "typing": "печатает...", "typing_plural": "печатают", "many_typing": "Несколько печатают...",
@@ -7139,6 +7231,9 @@ html.lite-mode .vt-widget.vt-scanning .vt-ring-svg { animation: none !important;
 
         function closeMobileChat() {
             if (window.innerWidth <= 768) {
+                const inp = document.getElementById('chat-input');
+                if (inp && document.activeElement === inp) inp.blur();
+                if (inp) resizeChatInput(inp);
                 document.querySelector('.chat-sidebar')?.classList.remove('hidden-mobile');
                 document.querySelector('.chat-main')?.classList.remove('active-mobile');
                 window.location.hash = '';
@@ -7208,7 +7303,12 @@ html.lite-mode .vt-widget.vt-scanning .vt-ring-svg { animation: none !important;
             });
             const dlLbl = document.getElementById('chat-fv-dl-label');
             if (dlLbl) dlLbl.textContent = currentLang === 'ru' ? 'Скачать файл' : 'Download file';
-            if (serverChatConfig && serverChatConfig.storage) renderChatStorageCard(serverChatConfig.storage);
+            if (serverChatConfig && (serverChatConfig.storage || serverChatConfig.hub)) {
+                renderChatStorageCard(serverChatConfig.storage, serverChatConfig.hub);
+            }
+            if (typeof currentUser !== 'undefined' && currentUser && currentUser !== 'unknown') {
+                renderChatSidebarIdentity(currentUser, isSiteAdmin);
+            }
             const actName = document.getElementById('active-chat-name');
             if (actName && typeof currentUser !== 'undefined') {
                 if (activeChat === currentUser) actName.textContent = dict['saved_msgs'] || 'Saved Messages';
@@ -7314,7 +7414,11 @@ html.lite-mode .vt-widget.vt-scanning .vt-ring-svg { animation: none !important;
         function initLiteModeUi() {
             const isLite = localStorage.getItem('lite_mode') === '1';
             document.documentElement.classList.toggle('lite-mode', isLite);
-            document.getElementById('lite-mode-btn')?.classList.toggle('is-active', isLite);
+            const liteBtn = document.getElementById('lite-mode-btn');
+            if (liteBtn) {
+                liteBtn.classList.toggle('is-active', isLite);
+                liteBtn.setAttribute('aria-checked', isLite ? 'true' : 'false');
+            }
         }
         function toggleLiteMode() {
             const nextLite = !document.documentElement.classList.contains('lite-mode');
@@ -7722,36 +7826,93 @@ html.lite-mode .vt-widget.vt-scanning .vt-ring-svg { animation: none !important;
             return v + (ru ? ' Б' : ' B');
         }
 
-        function renderChatStorageCard(st) {
+        function renderChatSidebarIdentity(user, isAdmin) {
+            const upper = String(user || '').trim().toUpperCase();
+            const card = document.getElementById('chat-side-user-card');
+            const nameEl = document.getElementById('chat-side-user-name');
+            const admEl = document.getElementById('chat-side-user-admin');
+            if (!card || !nameEl) return;
+            if (!upper || upper === 'UNKNOWN') {
+                card.style.display = 'none';
+                return;
+            }
+            card.style.display = 'flex';
+            nameEl.textContent = upper;
+            nameEl.title = upper;
+            if (admEl) {
+                admEl.textContent = (typeof dict !== 'undefined' && dict['admin_badge']) || 'ADMIN';
+                admEl.style.display = isAdmin ? '' : 'none';
+            }
+        }
+
+        function renderChatStorageCard(st, hub) {
             const card = document.getElementById('chat-storage-card');
-            if (!card || !st) return;
+            if (!card) return;
+            const hubData = hub || (serverChatConfig && serverChatConfig.hub);
+            const stData = st || (serverChatConfig && serverChatConfig.storage);
+            if (!stData && !hubData) return;
             const ru = (localStorage.getItem('lang') || 'ru') === 'ru';
+            const topRow = card.querySelector('.storage-quota-top');
             const usedEl = document.getElementById('csq-used-label');
             const limEl = document.getElementById('csq-limit-label');
             const barWrap = document.getElementById('csq-bar-wrap');
             const barFill = document.getElementById('csq-bar-fill');
             const freeEl = document.getElementById('csq-disk-free');
             card.style.display = 'flex';
-            if (usedEl) usedEl.textContent = formatChatStorageBytes(st.used_bytes);
-            if (st.unlimited) {
-                if (limEl) limEl.textContent = ru ? 'Безлимит' : 'Unlimited';
-                if (barWrap) barWrap.style.display = 'none';
+            if (stData) {
+                if (topRow) topRow.style.display = '';
+                if (usedEl) usedEl.textContent = formatChatStorageBytes(stData.used_bytes);
+                if (stData.unlimited) {
+                    if (limEl) limEl.textContent = ru ? 'Безлимит' : 'Unlimited';
+                    if (barWrap) barWrap.style.display = 'none';
+                } else {
+                    if (limEl) limEl.textContent = '/ ' + formatChatStorageBytes(stData.quota_bytes);
+                    if (barWrap) barWrap.style.display = '';
+                    const pct = stData.quota_bytes > 0 ? Math.min(100, Math.round((stData.used_bytes / stData.quota_bytes) * 100)) : 0;
+                    if (barFill) barFill.style.width = pct + '%';
+                }
+                if (freeEl) {
+                    freeEl.textContent = (ru ? 'Свободно на сервере: ' : 'Server free: ') + formatChatStorageBytes(stData.disk_free_bytes);
+                    if (freeEl.parentElement) freeEl.parentElement.style.display = '';
+                }
             } else {
-                if (limEl) limEl.textContent = '/ ' + formatChatStorageBytes(st.quota_bytes);
-                if (barWrap) barWrap.style.display = '';
-                const pct = st.quota_bytes > 0 ? Math.min(100, Math.round((st.used_bytes / st.quota_bytes) * 100)) : 0;
-                if (barFill) barFill.style.width = pct + '%';
+                if (topRow) topRow.style.display = 'none';
+                if (barWrap) barWrap.style.display = 'none';
+                if (freeEl && freeEl.parentElement) freeEl.parentElement.style.display = 'none';
             }
-            if (freeEl) {
-                freeEl.textContent = (ru ? 'Свободно на сервере: ' : 'Server free: ') + formatChatStorageBytes(st.disk_free_bytes);
+            const devRow = document.getElementById('csq-devices-row');
+            const devLbl = document.getElementById('csq-devices-label');
+            if (devRow && devLbl) {
+                if (hubData && (typeof hubData.users_online === 'number' || typeof hubData.users_total === 'number')) {
+                    const uo = Number(hubData.users_online || 0);
+                    const ut = Number(hubData.users_total || 0);
+                    devRow.style.display = '';
+                    devLbl.textContent = ut > 0
+                        ? ((ru ? 'Устройств онлайн: ' : 'Devices online: ') + uo + ' / ' + ut)
+                        : ((ru ? 'Устройств онлайн: ' : 'Devices online: ') + uo);
+                } else {
+                    devRow.style.display = 'none';
+                }
             }
         }
 
         async function loadServerChatConfig() {
             try {
-                const r = await fetch('/api/config', { credentials: 'same-origin' });
+                const r = await fetch('/api/config', { credentials: 'same-origin', cache: 'no-store' });
+                if (r.status === 401 || r.status === 403) {
+                    sessionStorage.removeItem('zipzapper_file_key');
+                    window.location.replace('/');
+                    return;
+                }
                 if (r.ok) {
                     serverChatConfig = await r.json();
+                    if (serverChatConfig.authenticated === false) {
+                        stopSync = true;
+                        sessionStorage.removeItem('zipzapper_file_key');
+                        if (eventSource) { try { eventSource.close(); } catch (e) {} eventSource = null; }
+                        window.location.replace('/');
+                        return;
+                    }
                     CHUNK_SIZE = serverChatConfig.chunk_size_bytes || CHUNK_SIZE;
                     LIMIT_CHUNK = Math.min(LIMIT_CHUNK_DEFAULT, serverChatConfig.max_chat_history_chunk || LIMIT_CHUNK_DEFAULT);
                     if (Array.isArray(serverChatConfig.webrtc_ice) && serverChatConfig.webrtc_ice.length) {
@@ -7762,7 +7923,10 @@ html.lite-mode .vt-widget.vt-scanning .vt-ring-svg { animation: none !important;
                     if (chatInp) chatInp.maxLength = mcl;
                     const secLink = document.getElementById('side-security-link');
                     if (secLink) secLink.style.display = (serverChatConfig.no_registration || serverChatConfig.auth_mode === 'login') ? 'none' : '';
-                    if (serverChatConfig.storage) renderChatStorageCard(serverChatConfig.storage);
+                    if (serverChatConfig.user) renderChatSidebarIdentity(serverChatConfig.user, !!serverChatConfig.is_admin);
+                    if (serverChatConfig.storage || serverChatConfig.hub) {
+                        renderChatStorageCard(serverChatConfig.storage, serverChatConfig.hub);
+                    }
                     updateE2EUI();
                 }
             } catch (e) {}
@@ -7811,6 +7975,11 @@ html.lite-mode .vt-widget.vt-scanning .vt-ring-svg { animation: none !important;
             if (badge) {
                 const adminTag = isSiteAdmin ? ` <span class="chat-list-mod-badge" style="border-color:rgba(245,158,11,.35);color:#f59e0b;background:rgba(245,158,11,.1);">${dict['admin_badge'] || 'ADMIN'}</span>` : '';
                 badge.innerHTML = `${getIcon('user')} ${escapeHtml(currentUser.toUpperCase())}${adminTag}`;
+            }
+            renderChatSidebarIdentity(currentUser, isSiteAdmin);
+            if (d1.hub && typeof serverChatConfig === 'object') {
+                serverChatConfig.hub = d1.hub;
+                renderChatStorageCard(serverChatConfig.storage, d1.hub);
             }
             chatUsers = Array.isArray(d1.users) ? d1.users : [];
             if (activeChat && !isValidChatTarget(activeChat)) activeChat = 'global';
@@ -8693,11 +8862,63 @@ html.lite-mode .vt-widget.vt-scanning .vt-ring-svg { animation: none !important;
             }));
         }
 
-        function resizeChatInput(el) {
+        let _chatPaneEnterTimer = null;
+
+        function getChatInputBaseHeight() {
+            return window.innerWidth <= 768 ? 20 : 22;
+        }
+
+        function getChatInputMaxHeight(baseH) {
+            const vpH = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 720;
+            const chatMain = document.querySelector('.chat-main');
+            const mainH = chatMain && chatMain.clientHeight ? chatMain.clientHeight : vpH;
+            const wrapPad = window.innerWidth <= 768 ? 24 : 26;
+            return Math.max(baseH + 40, Math.min(Math.round(vpH * 0.45), Math.round(mainH * 0.48)) - wrapPad);
+        }
+
+        function triggerDesktopChatEnterAnim() {
+            if (window.innerWidth <= 768 || document.documentElement.classList.contains('lite-mode')) return;
+            const chatMain = document.querySelector('.chat-main');
+            if (!chatMain) return;
+            clearTimeout(_chatPaneEnterTimer);
+            chatMain.classList.remove('chat-pane-entering');
+            void chatMain.offsetWidth;
+            chatMain.classList.add('chat-pane-entering');
+            _chatPaneEnterTimer = setTimeout(() => {
+                chatMain.classList.remove('chat-pane-entering');
+                _chatPaneEnterTimer = null;
+            }, 260);
+        }
+
+        function resizeChatInput(el, opts) {
             if (!el) return;
-            const minH = window.innerWidth <= 768 ? 44 : 48;
+            opts = opts || {};
+            const baseH = getChatInputBaseHeight();
+            const maxH = getChatInputMaxHeight(baseH);
+            const hasValue = !!el.value;
+            const isFocused = document.activeElement === el;
+            const expanded = hasValue && isFocused;
+            const prevInline = el.style.height || `${baseH}px`;
+            const prevPx = parseFloat(prevInline) || baseH;
+
+            el.style.transition = 'none';
             el.style.height = 'auto';
-            el.style.height = Math.max(minH, el.scrollHeight) + 'px';
+            const contentH = Math.max(baseH, el.scrollHeight || baseH);
+            const targetH = expanded ? Math.min(maxH, contentH) : baseH;
+            const wrapper = el.closest('.chat-input-wrapper');
+            if (wrapper) wrapper.classList.toggle('is-expanded', targetH > baseH + 2);
+            if (!expanded) el.scrollTop = 0;
+
+            if (opts.immediate || document.documentElement.classList.contains('lite-mode')) {
+                el.style.height = `${targetH}px`;
+                void el.offsetHeight;
+                el.style.transition = '';
+            } else {
+                el.style.height = `${prevPx}px`;
+                void el.offsetHeight;
+                el.style.transition = '';
+                el.style.height = `${targetH}px`;
+            }
         }
 
         function chatVideoThumbUrl(tokenOrSrc, opts) {
@@ -10679,6 +10900,7 @@ function debouncedSyncChats() {
                         const adminTag = isSiteAdmin ? ` <span class="chat-list-mod-badge" style="border-color:rgba(245,158,11,.35);color:#f59e0b;background:rgba(245,158,11,.1);">${dict['admin_badge'] || 'ADMIN'}</span>` : '';
                         badge.innerHTML = `${getIcon('user')} ${currentUser.toUpperCase()}${adminTag}`;
                     }
+                    renderChatSidebarIdentity(currentUser, isSiteAdmin);
                     applyModerationUI();
                     renderChatList();
                 }
@@ -12732,7 +12954,7 @@ function debouncedSyncChats() {
             const mentionCount = getMentionUnreadCount(u);
             const isChatVisibleNow = isActiveChatPaneVisible() && activeChat === u;
             if (mentionCount > 0 && !isChatVisibleNow) {
-                trailing += `<div class="mention-unread-badge">@${mentionCount > 1 ? mentionCount : ''}</div>`;
+                trailing += `<div class="mention-unread-badge">@${mentionCount > 1 ? formatTabUnreadCount(mentionCount) : ''}</div>`;
             }
             if (incomingCallPeer === u && activeChat !== u) {
                 trailing += `<button type="button" class="call-accept-round" onclick="acceptIncomingCallFromList('${escapeJsArg(u)}', event)" title="${escapeHtml(dict['call_accept'] || 'Accept')}" aria-label="${escapeHtml(dict['call_accept'] || 'Accept')}"><span class="icon" data-icon="phone"></span></button>`;
@@ -12787,7 +13009,7 @@ function debouncedSyncChats() {
                 let gTrail = '<div class="chat-list-trailing">';
                 const gMentions = getMentionUnreadCount('global');
                 const isGlobalVisibleNow = isActiveChatPaneVisible() && activeChat === 'global';
-                if (!isGlobalVisibleNow && gMentions > 0) gTrail += `<div class="mention-unread-badge">@${gMentions > 1 ? gMentions : ''}</div>`;
+                if (!isGlobalVisibleNow && gMentions > 0) gTrail += `<div class="mention-unread-badge">@${gMentions > 1 ? formatTabUnreadCount(gMentions) : ''}</div>`;
                 gTrail += '</div>';
                 baseHtml += `<div class="chat-list-item ${activeChat === 'global' ? 'active' : ''}" data-chat-id="global" onclick="openChat('global')"><div class="avatar-placeholder"><span class="icon" data-icon="users"></span>${buildAvatarUnreadHtml('global')}</div><div class="chat-info"><div class="chat-name">${dict['global_chat']} <span class="global-chat-badge">GLOBAL</span></div>${buildChatListPreviewHtml('global', gTyLabel)}</div>${gTrail}</div>`;
             }
@@ -12883,6 +13105,7 @@ function debouncedSyncChats() {
                 voiceRecordDiscard = true;
                 stopVoiceRecording();
             }
+            const wasChatSwitch = !!(activeChat && activeChat !== chatId);
             if (activeChat && activeChat !== chatId) {
                 saveChatScrollPosition(activeChat);
                 saveChatSessionMeta(activeChat);
@@ -12892,6 +13115,7 @@ function debouncedSyncChats() {
                 };
             }
             activeChat = chatId;
+            if (wasChatSwitch) triggerDesktopChatEnterAnim();
             unreadJumpLandingTop = -1;
             unreadJumpGraceUntil = 0;
             cancelScrollStabilization();
@@ -14417,7 +14641,7 @@ function debouncedSyncChats() {
             const attachMatch = plain.match(/\[ATTACHMENT:.*?\]\n[A-Za-z0-9+/=,;:]+\n?/g);
             if(attachMatch) { editingMsgData.attach = attachMatch.join('\n'); plain = plain.replace(/\[ATTACHMENT:.*?\]\n[A-Za-z0-9+/=,;:]+\n?/g, ''); }
             const input = document.getElementById('chat-input');
-            if(input) { input.value = plain.trim(); input.focus(); }
+            if(input) { input.value = plain.trim(); input.focus(); resizeChatInput(input); }
             const oldTextEl = document.getElementById('edit-old-text');
             if(oldTextEl) oldTextEl.innerText = plain.trim().substring(0, 40) + '...';
             document.getElementById('edit-area')?.classList.add('active');
@@ -16377,15 +16601,24 @@ function debouncedSyncChats() {
                 const menu = document.getElementById('attach-source-menu');
                 const pop = document.getElementById('cloud-picker-popover');
                 if (menu?.classList.contains('open') || pop?.classList.contains('open')) scheduleAttachFloatReposition();
+                const ci = document.getElementById('chat-input');
+                if (ci) resizeChatInput(ci, { immediate: true });
             });
             const fileInp = document.getElementById('chat-file-input');
             if(fileInp) fileInp.addEventListener('change', function() { handleChatFiles(this.files); });
 
             const chatInput = document.getElementById('chat-input');
+            const chatInputWrap = chatInput?.closest('.chat-input-wrapper');
+            if (chatInputWrap && chatInput) {
+                chatInputWrap.addEventListener('click', (e) => {
+                    if (e.target !== chatInput) chatInput.focus();
+                });
+            }
             if (chatInput) {
+                resizeChatInput(chatInput, { immediate: true });
                 chatInput.addEventListener('keydown', handleEnter);
                 chatInput.addEventListener('input', function() {
-                    resizeChatInput(this);
+                    resizeChatInput(this, { immediate: true });
                     if (this.value.trim()) {
                         sendTypingPing();
                         if (typingTimer) clearTimeout(typingTimer);
@@ -16398,10 +16631,26 @@ function debouncedSyncChats() {
                     }
                     updateInputUI();
                 });
-                chatInput.addEventListener('focus', updateInputUI);
-                chatInput.addEventListener('blur', () => { setTimeout(updateInputUI, 100); });
+                chatInput.addEventListener('focus', () => {
+                    resizeChatInput(chatInput);
+                    updateInputUI();
+                });
+                chatInput.addEventListener('blur', () => {
+                    setTimeout(() => {
+                        if (document.activeElement !== chatInput) resizeChatInput(chatInput);
+                        updateInputUI();
+                    }, 90);
+                });
                 chatInput.addEventListener('paste', handleChatPaste);
             }
+            const collapseOnChatTap = (e) => {
+                if (!chatInput || document.activeElement !== chatInput) return;
+                if (e.target.closest('.chat-input-area') || e.target.closest('#send-msg-btn')) return;
+                chatInput.blur();
+            };
+            document.getElementById('chat-messages')?.addEventListener('click', collapseOnChatTap);
+            document.getElementById('chat-header-normal')?.addEventListener('click', collapseOnChatTap);
+            document.querySelector('.chat-sidebar')?.addEventListener('click', collapseOnChatTap);
             document.addEventListener('paste', (e) => {
                 if (stopSync) return;
                 const ae = document.activeElement;

@@ -118,8 +118,9 @@ def main():
     assert not _owns_note({'owner': 'shared'}, 'alice', True)
     assert _owns_note({'owner': 'shared'}, 'alice', False)
 
-    from bootstrap import DEFAULT_ENV, HW_PRESET_TABLE, classify_ip, is_macos, is_trusted_client_ip
+    from bootstrap import DEFAULT_ENV, HW_PRESET_TABLE, classify_ip, is_macos, is_trusted_client_ip, stop_redis_docker
 
+    assert callable(stop_redis_docker)
     assert is_trusted_client_ip('127.0.0.1')
     assert classify_ip('192.168.1.1') in ('lan', 'private', 'public', 'loopback')
     assert isinstance(is_macos(), bool)
@@ -134,11 +135,25 @@ def main():
         if os.path.exists(os.path.join(ROOT, legacy)):
             failed.append(f'unwanted file present: {legacy}')
 
-    for lf_file in (
+    lf_targets = [
         'scripts/install-unix.sh',
         '.gitignore', '.gitattributes', '.env.example', 'requirements.txt', 'README.md', 'README.ru.md',
         'templates/index.html', 'templates/chat.html', 'templates/login.html', 'templates/security.html',
-    ):
+        'mobile/README.md', 'mobile/pubspec.yaml', 'mobile/lib/main.dart',
+    ]
+    if os.path.isdir(os.path.join(ROOT, 'desktop-webview-app')):
+        lf_targets.extend([
+            'desktop-webview-app/src/ui/loading.html',
+            'desktop-webview-app/src/main/main.js',
+            'desktop-webview-app/src/shared/cert-store.js',
+        ])
+    if os.path.isdir(os.path.join(ROOT, 'android-app')):
+        lf_targets.extend([
+            'android-app/app/src/main/assets/loading.html',
+            'android-app/app/src/main/java/com/zipzapper/app/CertManager.kt',
+            'android-app/app/src/main/java/com/zipzapper/app/ZZWebViewClient.kt',
+        ])
+    for lf_file in lf_targets:
         fpath = os.path.join(ROOT, lf_file)
         if not os.path.exists(fpath):
             failed.append(f'missing {lf_file}')
@@ -147,7 +162,10 @@ def main():
         if b'\r\n' in raw:
             failed.append(f'CRLF found in {lf_file}')
 
-    for win_script in ('scripts/install-windows.ps1', 'scripts/sync-dist.ps1'):
+    win_scripts = ['scripts/install-windows.ps1', 'scripts/sync-dist.ps1']
+    if os.path.isdir(os.path.join(ROOT, 'desktop-webview-app')):
+        win_scripts.append('desktop-webview-app/build-win-exe.ps1')
+    for win_script in win_scripts:
         fpath = os.path.join(ROOT, win_script)
         if not os.path.exists(fpath):
             failed.append(f'missing {win_script}')
@@ -183,9 +201,11 @@ def main():
 
     for tpl in ('templates/index.html', 'templates/chat.html', 'templates/login.html', 'templates/security.html'):
         text = open(os.path.join(ROOT, tpl), encoding='utf-8').read()
-        for req_marker in ('amoled-mode', 'toggleTheme'):
+        for req_marker in ('amoled-mode', 'toggleTheme', 'lite-mode', 'zz-switch', 'zz-switch-thumb', 'Упрощ. режим'):
             if req_marker not in text:
                 failed.append(f'{tpl} missing {req_marker}')
+        if 'Слабые устр.' in text:
+            failed.append(f'{tpl} keeps old label Слабые устр.')
         if '<!--' in text:
             failed.append(f'{tpl} has HTML comment')
         for forbidden_guide in ('панели [8]', 'panel [8]', '[6] → [13]', 'host panel', 'сбросьте сессии на хосте', 'у владельца хаба', 'запросите новый'):
@@ -197,23 +217,34 @@ def main():
                     failed.append(f'{tpl} missing {pw_marker}')
         if 'deriveMasterKey' in text or 'unlockMasterKey' in text:
             failed.append(f'{tpl} has legacy master key KDF')
-        if tpl != 'templates/login.html' and 'lite-mode' not in text:
-            failed.append(f'{tpl} missing lite-mode')
+        if tpl != 'templates/login.html' and 'sidebar-user-card' not in text:
+            failed.append(f'{tpl} missing sidebar-user-card')
         if tpl.endswith('index.html'):
-            for marker in ('_pxSyncOnScroll', '#upload-zone:not([data-px])', 'max-height: 76px', 'nb-priv-badge', 'requestCloseNoteEditor', 'zz-hover-tip', 'positionGearMenu'):
+            for marker in ('_pxSyncOnScroll', '#upload-zone:not([data-px])', 'notes-empty', 'nb-priv-badge', 'requestCloseNoteEditor', 'zz-hover-tip', 'positionGearMenu', 'formatUnreadCap', 'secCount > 0', 'sq-devices-label', 'authenticated === false'):
                 if marker not in text:
                     failed.append(f'index.html missing {marker}')
             if '.files-table th:not(:nth-child(4))' in text:
                 failed.append('index.html th clipping regression')
         if tpl.endswith('chat.html'):
-            for marker in ('decryptMessageE2E', 'phone-off', 'chat_ephemeral', 'findUnreadJumpTarget'):
+            for marker in (
+                'decryptMessageE2E', 'phone-off', 'chat_ephemeral', 'findUnreadJumpTarget',
+                'chatPaneEnter', 'triggerDesktopChatEnterAnim', 'chat-header-search:not(.active)',
+                'getChatInputMaxHeight', ':not(.mobile-back-btn)', 'zz-desktop-app', 'formatTabUnreadCount',
+                'csq-devices-label', 'authenticated === false',
+            ):
                 if marker not in text:
                     failed.append(f'chat.html missing {marker}')
+            if 'chatInputHovered' in text:
+                failed.append('chat.html hover collapse regression')
             if text.count('async function decryptE2ELegacy') != 1:
                 failed.append('chat decryptE2ELegacy duplicate/missing')
+        if tpl.endswith('login.html') and 'syncAuthPolicyLive' not in text:
+            failed.append('login.html missing syncAuthPolicyLive')
+        if tpl.endswith('security.html') and 'authenticated === false' not in text:
+            failed.append('security.html missing authenticated check')
 
     app_src = open(os.path.join(ROOT, 'app.py'), encoding='utf-8').read()
-    for app_marker in ('chat_ephemeral', 'HW_PRESET', 'is_reserved_username_or_lookalike', 'TWOFA_OFFLINE_GRACE_SEC', 'get_security_unread_status', 'password_strength_details'):
+    for app_marker in ('chat_ephemeral', 'HW_PRESET', 'is_reserved_username_or_lookalike', 'TWOFA_OFFLINE_GRACE_SEC', 'get_security_unread_status', 'password_strength_details', '_cert_is_usable', 'claiming_passwordless', 'DISABLE_DOCKER_REDIS', "'authenticated': err is None"):
         if app_marker not in app_src:
             failed.append(f'app.py missing {app_marker}')
 
@@ -231,6 +262,46 @@ def main():
     assert password_strength_details('Masya2026!', username='masya')[2] == 'username'
     assert not validate_password_strength('Masya2026!', username='masya')[0]
     assert validate_password_strength('Vortex#Sky29', username='masya')[0]
+
+    if os.path.isdir(os.path.join(ROOT, 'desktop-webview-app')):
+        desk_main = open(os.path.join(ROOT, 'desktop-webview-app/src/main/main.js'), encoding='utf-8').read()
+        for desk_marker in ('requestSingleInstanceLock', 'did-fail-load', 'setPermissionCheckHandler', 'zz:return-discovery', 'KeyO', 'canGoBack', 'spkiSha256'):
+            if desk_marker not in desk_main:
+                failed.append(f'desktop main.js missing {desk_marker}')
+
+        cert_store_js = open(os.path.join(ROOT, 'desktop-webview-app/src/shared/cert-store.js'), encoding='utf-8').read()
+        if 'spki' not in cert_store_js:
+            failed.append('desktop cert-store.js missing spki')
+
+        desk_pkg = open(os.path.join(ROOT, 'desktop-webview-app/package.json'), encoding='utf-8').read()
+        for pkg_marker in ('electron-builder', '"portable"', 'ZipZapper.exe'):
+            if pkg_marker not in desk_pkg:
+                failed.append(f'desktop package.json missing {pkg_marker}')
+
+        lpath = os.path.join(ROOT, 'desktop-webview-app/src/ui/loading.html')
+        ltext = open(lpath, encoding='utf-8').read()
+        for lmarker in ('theme-seg-wrap', 'lang-dropdown', 'zz-switch', 'lite-mode', 'lang-flag', 'users_online', 'Упрощ. режим', ':root.lite-mode .shell', 'tutorial-card'):
+            if lmarker not in ltext:
+                failed.append(f'desktop-webview-app/src/ui/loading.html missing {lmarker}')
+        if '<!--' in ltext or 'app.py' in ltext:
+            failed.append('desktop-webview-app/src/ui/loading.html invalid comment or backend reference')
+
+    if os.path.isdir(os.path.join(ROOT, 'android-app')):
+        cert_mgr_kt = open(os.path.join(ROOT, 'android-app/app/src/main/java/com/zipzapper/app/CertManager.kt'), encoding='utf-8').read()
+        if 'getStoredSpki' not in cert_mgr_kt:
+            failed.append('android CertManager.kt missing getStoredSpki')
+
+        wv_kt = open(os.path.join(ROOT, 'android-app/app/src/main/java/com/zipzapper/app/ZZWebViewClient.kt'), encoding='utf-8').read()
+        if 'computeSpkiFingerprint' not in wv_kt:
+            failed.append('android ZZWebViewClient.kt missing computeSpkiFingerprint')
+
+        lpath = os.path.join(ROOT, 'android-app/app/src/main/assets/loading.html')
+        ltext = open(lpath, encoding='utf-8').read()
+        for lmarker in ('theme-seg-wrap', 'lang-dropdown', 'zz-switch', 'lite-mode', 'lang-flag', 'users_online', 'Упрощ. режим', ':root.lite-mode .shell', 'zzSetState', 'zzShowLastServer', 'zzSetConnectTarget', 'zzConnectFailed', 'zzSetProgress', 'zzShowServers', 'ZZBridge'):
+            if lmarker not in ltext:
+                failed.append(f'android-app/app/src/main/assets/loading.html missing {lmarker}')
+        if '<!--' in ltext or 'app.py' in ltext:
+            failed.append('android-app/app/src/main/assets/loading.html invalid comment or backend reference')
 
     if failed:
         print('SMOKE FAIL:', ', '.join(failed))

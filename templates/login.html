@@ -118,10 +118,11 @@
         .login-container {
             width: 100%; max-width: 420px; z-index: 10;
             display: flex; flex-direction: column; align-items: center;
-            animation: floatUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-            opacity: 0; transform: translateY(16px);
+            animation: floatUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+            opacity: 1; transform: none;
         }
         @keyframes floatUp {
+            from { opacity: 0; transform: translateY(16px); }
             to { opacity: 1; transform: translateY(0); }
         }
 
@@ -267,12 +268,12 @@
         }
         .lang-wrap { position: relative; }
         .theme-toggle-panel {
-            display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-            padding: 10px 14px; min-height: 42px; border-radius: 14px;
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            padding: 8px 13px; min-height: 40px; border-radius: 14px;
             background: rgba(128,128,128,0.06); border: 1px solid var(--border);
             cursor: pointer; transition: all 0.2s; color: var(--dim);
             font-size: 0.82rem; font-weight: 600; font-family: inherit;
-            -webkit-user-select: none; user-select: none;
+            -webkit-user-select: none; user-select: none; box-sizing: border-box;
         }
         .theme-toggle-panel:hover { background: rgba(128,128,128,0.12); color: var(--text); }
         .theme-toggle-panel.is-active {
@@ -281,6 +282,12 @@
             background: rgba(59, 130, 246, 0.1);
         }
         .theme-toggle-panel svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+        .zz-switch { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; width: 34px; height: 20px; border-radius: 999px; background: rgba(148, 163, 184, 0.28); border: 1px solid var(--border); transition: background 0.22s ease, border-color 0.22s ease; box-sizing: border-box; }
+        .zz-switch-thumb { position: absolute; left: 2px; top: 50%; transform: translateY(-50%) translateX(0); width: 14px; height: 14px; border-radius: 50%; background: #e2e8f0; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease; }
+        .theme-toggle-panel.is-active .zz-switch { background: var(--accent); border-color: var(--accent); }
+        .theme-toggle-panel.is-active .zz-switch-thumb { transform: translateY(-50%) translateX(14px); background: #ffffff; }
+        :root.light-mode .zz-switch { background: rgba(15, 23, 42, 0.16); border-color: rgba(15, 23, 42, 0.14); }
+        :root.light-mode .zz-switch-thumb { background: #ffffff; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25); }
 
         .lang-dropdown {
             position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%) translateY(8px);
@@ -456,9 +463,10 @@
                 <button type="button" class="theme-seg-btn" data-theme-val="amoled" onclick="setTheme('amoled')" title="AMOLED" aria-label="AMOLED"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a6 6 0 0 0 0 18z" fill="currentColor"/></svg></button>
                 <button type="button" class="theme-seg-btn" data-theme-val="light" onclick="setTheme('light')" title="Светлая / Light" aria-label="Light"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button>
             </div>
-            <button type="button" class="theme-toggle-panel" id="lite-btn" onclick="toggleLiteMode()">
-                <span id="lite-switch-text">Lite Mode</span>
+            <button type="button" class="theme-toggle-panel" id="lite-btn" role="switch" aria-checked="false" onclick="toggleLiteMode()">
                 <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <span id="lite-switch-text">Lite Mode</span>
+                <span class="zz-switch" aria-hidden="true"><span class="zz-switch-thumb"></span></span>
             </button>
         </div>
     </div>
@@ -888,7 +896,7 @@
                 "theme_dark": "Тёмная",
                 "theme_amoled": "AMOLED",
                 "theme_light": "Светлая",
-                "lite_switch": "Слабые устр.",
+                "lite_switch": "Упрощ. режим",
                 "local_err": "ОШИБКА: Запуск из локального файла. Сервер недоступен.",
                 "twofa_title": "Подтвердите вход",
                 "twofa_hint": "Введите 6-значный код с другого устройства, где вы уже вошли, или подтвердите вход там.",
@@ -999,7 +1007,11 @@
         function applyLiteModeUi() {
             const isLite = localStorage.getItem('lite_mode') === '1';
             document.documentElement.classList.toggle('lite-mode', isLite);
-            document.getElementById('lite-btn')?.classList.toggle('is-active', isLite);
+            const liteBtn = document.getElementById('lite-btn');
+            if (liteBtn) {
+                liteBtn.classList.toggle('is-active', isLite);
+                liteBtn.setAttribute('aria-checked', isLite ? 'true' : 'false');
+            }
         }
 
         function setTheme(next) {
@@ -1068,12 +1080,22 @@
         }
 
         function syncAuthPolicyLive() {
-            if (twofaChallengeId || btnEl.disabled) return;
+            if (btnEl.disabled && !twofaChallengeId) return;
             fetch('/api/auth/policy', { credentials: 'same-origin', cache: 'no-store' })
                 .then(r => r.ok ? r.json() : null)
                 .then(pol => {
-                    if (pol && typeof pol.no_registration === 'boolean' && pol.no_registration !== noRegMode) {
+                    if (!pol || typeof pol.no_registration !== 'boolean') return;
+                    if (twofaChallengeId && !pol.no_registration) return;
+                    if (pol.no_registration !== noRegMode || (twofaChallengeId && pol.no_registration)) {
+                        if (twofaChallengeId && pol.no_registration) {
+                            stopTwoFaPoll();
+                            twofaChallengeId = null;
+                            document.getElementById('login-fields')?.classList.remove('hidden-step');
+                            document.getElementById('twofa-step')?.classList.remove('active');
+                        }
                         noRegMode = pol.no_registration;
+                        reg = false;
+                        clearAuthError();
                         applyAuthModeUi();
                     }
                 })

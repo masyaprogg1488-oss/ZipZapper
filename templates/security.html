@@ -217,6 +217,20 @@
         .panel-brand { display: flex; align-items: center; gap: 10px; }
         .panel-brand .icon { color: var(--accent); }
         .panel-footer { margin-top: auto; position: relative; }
+        .sidebar-user-card { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 8px; border-radius: 12px; background: rgba(128,128,128,0.06); border: 1px solid var(--border); color: var(--text); font-size: 0.82rem; font-weight: 700; min-width: 0; width: 100%; box-sizing: border-box; }
+        .sidebar-user-icon { flex-shrink: 0; color: var(--accent); display: inline-flex; align-items: center; }
+        .sidebar-user-icon svg { width: 15px; height: 15px; }
+        .sidebar-user-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .sidebar-user-admin { flex-shrink: 0; }
+        .storage-quota-card { padding: 10px 12px; margin-bottom: 10px; border-radius: 12px; background: rgba(128,128,128,0.06); border: 1px solid var(--border); font-size: 0.75rem; color: var(--dim); display: flex; flex-direction: column; gap: 6px; }
+        .storage-quota-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--text); font-weight: 600; font-size: 0.76rem; }
+        .storage-quota-bar { width: 100%; height: 5px; border-radius: 999px; background: rgba(148,163,184,0.18); overflow: hidden; }
+        .storage-quota-fill { height: 100%; width: 0%; border-radius: 999px; background: var(--accent); transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+        .storage-quota-sub { font-size: 0.7rem; color: var(--dim); display: flex; justify-content: space-between; gap: 6px; }
+        .sq-online-wrap { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+        .sq-online-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); flex-shrink: 0; box-shadow: 0 0 6px var(--success); }
+        :root.lite-mode .sq-online-dot { box-shadow: none; }
+        :root.light-mode .sidebar-user-card, :root.light-mode .storage-quota-card { background: rgba(15,23,42,0.035); border-color: rgba(15,23,42,0.1); }
         .theme-toggle-panel {
             display: flex; align-items: center; justify-content: space-between;
             padding: 13px 16px; border-radius: 14px; background: rgba(255,255,255,0.03);
@@ -230,6 +244,14 @@
             color: var(--accent);
             background: rgba(59, 130, 246, 0.1);
         }
+        .panel-toggle-label { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+        .panel-toggle-label .icon { width: 16px; height: 16px; flex-shrink: 0; }
+        .zz-switch { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; width: 38px; height: 22px; border-radius: 999px; background: rgba(148, 163, 184, 0.28); border: 1px solid var(--border); transition: background 0.22s ease, border-color 0.22s ease; box-sizing: border-box; }
+        .zz-switch-thumb { position: absolute; left: 2px; top: 50%; transform: translateY(-50%) translateX(0); width: 16px; height: 16px; border-radius: 50%; background: #e2e8f0; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease; }
+        .theme-toggle-panel.is-active .zz-switch { background: var(--accent); border-color: var(--accent); }
+        .theme-toggle-panel.is-active .zz-switch-thumb { transform: translateY(-50%) translateX(16px); background: #ffffff; }
+        :root.light-mode .zz-switch { background: rgba(15, 23, 42, 0.16); border-color: rgba(15, 23, 42, 0.14); }
+        :root.light-mode .zz-switch-thumb { background: #ffffff; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25); }
         .lang-dropdown {
             position: absolute; bottom: calc(100% + 8px); left: 0; right: 0;
             background: var(--panel-solid); border: 1px solid var(--border); border-radius: 14px;
@@ -250,7 +272,8 @@
         .side-nav-btn.active { background: rgba(59,130,246,0.12); color: var(--accent); border-color: rgba(59,130,246,0.25); }
         .side-nav-btn:not(.active):hover { background: rgba(128,128,128,0.12); color: var(--accent); transform: translateX(2px); }
         .zz-android-only { display: none !important; }
-        html.zz-android-app .zz-android-only.side-nav-btn { display: flex !important; }
+        html.zz-android-app .zz-android-only.side-nav-btn,
+        html.zz-desktop-app .zz-android-only.side-nav-btn { display: flex !important; }
         .modal-close-main {
             background: rgba(128,128,128,0.1); border: 1px solid var(--border); color: var(--dim);
             width: 40px; height: 40px; min-width: 40px; min-height: 40px; max-width: 40px; max-height: 40px; aspect-ratio: 1 / 1; padding: 0; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: 0 0 40px; box-sizing: border-box;
@@ -430,6 +453,17 @@
         <button type="button" class="side-nav-btn active" onclick="toggleSidePanel()" aria-current="page"><span class="icon" data-icon="shield"></span> <span data-i18n="security">Security</span><span class="nav-unread-badge" id="sec-nav-unread">0</span></button>
         <button type="button" class="side-nav-btn zz-android-only" id="android-change-server-btn" onclick="androidReturnToDiscovery()"><span class="icon" data-icon="globe"></span> <span data-i18n="change_server">Change server</span></button>
         <div class="panel-footer">
+            <div class="sidebar-user-card" id="sec-side-user-card" style="display:none;">
+                <span class="sidebar-user-icon icon" data-icon="user"></span>
+                <span class="sidebar-user-name" id="sec-side-user-name"></span>
+                <span class="admin-badge sidebar-user-admin" id="sec-side-user-admin" style="display:none;">ADMIN</span>
+            </div>
+            <div class="storage-quota-card" id="sec-storage-card" style="display:none;">
+                <div class="storage-quota-top"><span id="ssq-used-label"></span><span id="ssq-limit-label"></span></div>
+                <div class="storage-quota-bar" id="ssq-bar-wrap"><div class="storage-quota-fill" id="ssq-bar-fill"></div></div>
+                <div class="storage-quota-sub"><span id="ssq-disk-free"></span></div>
+                <div class="storage-quota-sub" id="ssq-devices-row" style="display:none;"><span class="sq-online-wrap"><span class="sq-online-dot"></span><span id="ssq-devices-label"></span></span></div>
+            </div>
             <div class="theme-toggle-panel" id="lang-menu-btn" onclick="toggleLangMenu(event)">
                 <span class="text-strong" data-i18n="lang_switch">Language</span><span class="icon" data-icon="globe"></span>
             </div>
@@ -437,8 +471,8 @@
                 <div class="lang-item" data-lang-code="en" onclick="setLang('en', event)"><svg class="lang-flag" viewBox="0 0 18 13" aria-hidden="true"><rect width="18" height="13" fill="#fff"/><rect y="0" width="18" height="1" fill="#dc2626"/><rect y="2" width="18" height="1" fill="#dc2626"/><rect y="4" width="18" height="1" fill="#dc2626"/><rect y="6" width="18" height="1" fill="#dc2626"/><rect y="8" width="18" height="1" fill="#dc2626"/><rect y="10" width="18" height="1" fill="#dc2626"/><rect y="12" width="18" height="1" fill="#dc2626"/><rect width="8" height="7" fill="#1e3a8a"/><circle cx="1.8" cy="1.75" r="0.45" fill="#fff"/><circle cx="4" cy="1.75" r="0.45" fill="#fff"/><circle cx="6.2" cy="1.75" r="0.45" fill="#fff"/><circle cx="2.9" cy="3.5" r="0.45" fill="#fff"/><circle cx="5.1" cy="3.5" r="0.45" fill="#fff"/><circle cx="1.8" cy="5.25" r="0.45" fill="#fff"/><circle cx="4" cy="5.25" r="0.45" fill="#fff"/><circle cx="6.2" cy="5.25" r="0.45" fill="#fff"/></svg> English</div>
                 <div class="lang-item" data-lang-code="ru" onclick="setLang('ru', event)"><svg class="lang-flag" viewBox="0 0 18 13" aria-hidden="true"><rect y="0" width="18" height="4.34" fill="#fff"/><rect y="4.33" width="18" height="4.34" fill="#2563eb"/><rect y="8.66" width="18" height="4.34" fill="#dc2626"/></svg> Русский</div>
             </div>
-            <div class="theme-toggle-panel" id="lite-mode-btn" onclick="toggleLiteMode()">
-                <span class="text-strong" data-i18n="lite_switch">Lite Mode</span><span class="icon" data-icon="zap"></span>
+            <div class="theme-toggle-panel" id="lite-mode-btn" role="switch" aria-checked="false" tabindex="0" onclick="toggleLiteMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleLiteMode();}">
+                <span class="panel-toggle-label"><span class="icon" data-icon="zap"></span><span class="text-strong" data-i18n="lite_switch">Lite Mode</span></span><span class="zz-switch" aria-hidden="true"><span class="zz-switch-thumb"></span></span>
             </div>
             <div class="theme-seg-wrap" id="theme-seg" role="radiogroup" aria-label="Theme" data-theme="dark">
                 <div class="theme-seg-thumb" aria-hidden="true"></div>
@@ -645,7 +679,7 @@
             security: "Безопасность",
             page_sub: "Двухфакторный вход и активные сессии вашего аккаунта.",
             page_sub_noreg: "Активные устройства и сессии под вашим логином в домашнем хабе.",
-            cloud_notes: "Облако & Заметки", messenger: "Мессенджер", lang_switch: "Язык", lite_switch: "Слабые устр.", theme_switch: "Сменить тему", theme_dark: "Тема: Тёмная", theme_amoled: "Тема: AMOLED", theme_light: "Тема: Светлая", logout: "ВЫХОД",
+            cloud_notes: "Облако & Заметки", messenger: "Мессенджер", lang_switch: "Язык", lite_switch: "Упрощ. режим", theme_switch: "Сменить тему", theme_dark: "Тема: Тёмная", theme_amoled: "Тема: AMOLED", theme_light: "Тема: Светлая", logout: "ВЫХОД",
             change_server: "Сменить сервер", change_server_unavailable: "Смена сервера только в Android-приложении.",
             twofa_title: "Двухфакторная авторизация", twofa_aria: "Двухфакторная авторизация",
             twofa_desc: "Если на аккаунте есть другая зарегистрированная сессия (даже офлайн), для входа нужен 6-значный код или подтверждение с любого открытого устройства.",
@@ -697,7 +731,12 @@
     let dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
     const IS_ANDROID_APP = /ZipZapper-Android/i.test(navigator.userAgent);
 
+    function isDesktopAppShell() {
+        return !!(window.ZZDesktopShell && window.ZZDesktopShell.isDesktop);
+    }
+
     function initAndroidShell() {
+        if (isDesktopAppShell()) document.documentElement.classList.add('zz-desktop-app');
         if (!IS_ANDROID_APP) return;
         document.documentElement.classList.add('zz-android-app');
         let tries = 0;
@@ -734,6 +773,10 @@
     function androidReturnToDiscovery() {
         const panel = document.getElementById('side-panel');
         if (panel?.classList.contains('open')) toggleSidePanel();
+        if (isDesktopAppShell()) {
+            window.ZZDesktopShell.returnToDiscovery();
+            return;
+        }
         if (!IS_ANDROID_APP) {
             toast(t('change_server_unavailable'), { type: 'error' });
             return;
@@ -884,7 +927,11 @@
     function initLiteMode() {
         const isLite = localStorage.getItem('lite_mode') === '1';
         document.documentElement.classList.toggle('lite-mode', isLite);
-        document.getElementById('lite-mode-btn')?.classList.toggle('is-active', isLite);
+        const liteBtn = document.getElementById('lite-mode-btn');
+        if (liteBtn) {
+            liteBtn.classList.toggle('is-active', isLite);
+            liteBtn.setAttribute('aria-checked', isLite ? 'true' : 'false');
+        }
         restartSecurityPoll();
     }
 
@@ -942,6 +989,7 @@
         localStorage.setItem('lang', lang);
         dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
         applyI18n(); updateIcons(); updatePwdStrengthUi(); updatePwdMatchUi();
+        renderSecQuotaAndHub();
         document.getElementById('lang-dropdown')?.classList.remove('show');
         loadSecurity();
     }
@@ -1083,7 +1131,12 @@
             const data = await sessR.json();
             if (data.username) {
                 secCurrentUser = data.username;
+                updateUserBadge(data.username, !!data.is_admin);
                 updatePwdStrengthUi();
+            }
+            if (data.hub) {
+                secHubInfo = data.hub;
+                renderSecQuotaAndHub();
             }
             if (typeof data.no_registration === 'boolean' && data.no_registration !== isNoRegMode) {
                 isNoRegMode = data.no_registration;
@@ -1534,11 +1587,92 @@
         };
     }
 
+    let secStorageInfo = null;
+    let secHubInfo = null;
+
+    function fmtSecBytes(n) {
+        const v = Math.max(0, Number(n || 0));
+        const ru = lang === 'ru';
+        if (v >= 1073741824) return (v / 1073741824).toFixed(2) + (ru ? ' ГБ' : ' GB');
+        if (v >= 1048576) return (v / 1048576).toFixed(1) + (ru ? ' МБ' : ' MB');
+        if (v >= 1024) return Math.round(v / 1024) + (ru ? ' КБ' : ' KB');
+        return v + (ru ? ' Б' : ' B');
+    }
+
+    function renderSecQuotaAndHub() {
+        const card = document.getElementById('sec-storage-card');
+        if (!card) return;
+        const st = secStorageInfo;
+        const hub = secHubInfo;
+        if (!st && !hub) return;
+        const ru = lang === 'ru';
+        card.style.display = 'flex';
+        const topRow = card.querySelector('.storage-quota-top');
+        const usedEl = document.getElementById('ssq-used-label');
+        const limEl = document.getElementById('ssq-limit-label');
+        const barWrap = document.getElementById('ssq-bar-wrap');
+        const barFill = document.getElementById('ssq-bar-fill');
+        const freeEl = document.getElementById('ssq-disk-free');
+        if (st) {
+            if (topRow) topRow.style.display = '';
+            if (usedEl) usedEl.textContent = fmtSecBytes(st.used_bytes);
+            if (st.unlimited) {
+                if (limEl) limEl.textContent = ru ? 'Безлимит' : 'Unlimited';
+                if (barWrap) barWrap.style.display = 'none';
+            } else {
+                if (limEl) limEl.textContent = '/ ' + fmtSecBytes(st.quota_bytes);
+                if (barWrap) barWrap.style.display = '';
+                const pct = st.quota_bytes > 0 ? Math.min(100, Math.round((st.used_bytes / st.quota_bytes) * 100)) : 0;
+                if (barFill) barFill.style.width = pct + '%';
+            }
+            if (freeEl) {
+                freeEl.textContent = (ru ? 'Свободно на сервере: ' : 'Server free: ') + fmtSecBytes(st.disk_free_bytes);
+                freeEl.parentElement.style.display = '';
+            }
+        } else {
+            if (topRow) topRow.style.display = 'none';
+            if (barWrap) barWrap.style.display = 'none';
+            if (freeEl && freeEl.parentElement) freeEl.parentElement.style.display = 'none';
+        }
+        const devRow = document.getElementById('ssq-devices-row');
+        const devLbl = document.getElementById('ssq-devices-label');
+        if (devRow && devLbl) {
+            if (hub && (typeof hub.users_online === 'number' || typeof hub.users_total === 'number')) {
+                const uo = Number(hub.users_online || 0);
+                const ut = Number(hub.users_total || 0);
+                devRow.style.display = '';
+                devLbl.textContent = ut > 0
+                    ? ((ru ? 'Устройств онлайн: ' : 'Devices online: ') + uo + ' / ' + ut)
+                    : ((ru ? 'Устройств онлайн: ' : 'Devices online: ') + uo);
+            } else {
+                devRow.style.display = 'none';
+            }
+        }
+    }
+
     function updateUserBadge(user, isAdmin) {
+        const upper = (user || '').toUpperCase();
         const badge = document.getElementById('user-badge');
-        if (!badge) return;
-        const adminTag = isAdmin ? ` <span class="admin-badge">${t('admin_badge')}</span>` : '';
-        badge.innerHTML = escapeHtml((user || '').toUpperCase()) + adminTag;
+        if (badge) {
+            const adminTag = isAdmin ? ` <span class="admin-badge">${t('admin_badge')}</span>` : '';
+            badge.innerHTML = escapeHtml(upper) + adminTag;
+        }
+        const sideCard = document.getElementById('sec-side-user-card');
+        const sideName = document.getElementById('sec-side-user-name');
+        const sideAdm = document.getElementById('sec-side-user-admin');
+        if (sideCard && sideName) {
+            if (upper) {
+                sideCard.style.display = 'flex';
+                sideName.textContent = upper;
+                sideName.title = upper;
+                if (sideAdm) {
+                    sideAdm.textContent = t('admin_badge');
+                    sideAdm.style.display = isAdmin ? '' : 'none';
+                }
+            } else {
+                sideCard.style.display = 'none';
+            }
+        }
     }
 
     document.addEventListener('click', (e) => {
@@ -1558,6 +1692,20 @@
         if (e.key === 'lite_mode') { initLiteMode(); }
         if (e.key === 'lang' && e.newValue && TRANSLATIONS[e.newValue]) setLang(e.newValue);
     });
+    fetch('/api/config', { credentials: 'same-origin', cache: 'no-store' })
+        .then(r => {
+            if (r.status === 401 || r.status === 403) { window.location.replace('/'); return null; }
+            return r.ok ? r.json() : null;
+        })
+        .then(cfg => {
+            if (!cfg) return;
+            if (cfg.authenticated === false || cfg.auth_mode === 'login') { window.location.replace('/'); return; }
+            if (cfg.storage) secStorageInfo = cfg.storage;
+            if (cfg.hub) secHubInfo = cfg.hub;
+            if (cfg.user) updateUserBadge(cfg.user, !!cfg.is_admin);
+            renderSecQuotaAndHub();
+        })
+        .catch(() => {});
     fetch('/sync_all?bootstrap=1', { credentials: 'same-origin' })
         .then(r => r.ok ? r.json() : null)
         .then(d => {

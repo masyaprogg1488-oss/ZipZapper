@@ -983,6 +983,8 @@ def offer_docker_redis_for_strict_mode(lang='ru'):
     import bootstrap
     ru = (lang == 'ru')
     if bootstrap.ensure_redis(quiet=True, install=False):
+        if bootstrap.docker_redis_container_running():
+            write_env_updates({'DISABLE_DOCKER_REDIS': '0'})
         st_cur = get_hub_state()
         if st_cur['running'] and st_cur.get('redis_fallback'):
             restart_server(lang)
@@ -999,14 +1001,16 @@ def offer_docker_redis_for_strict_mode(lang='ru'):
         ans = input('  > ').strip()
         if ans == '1':
             print('  ' + ('Запуск Docker и контейнера zipzapper-redis...' if ru else 'Starting Docker and zipzapper-redis...'))
+            write_env_updates({'DISABLE_DOCKER_REDIS': '0', 'AUTO_DOCKER_REDIS': '1'})
             bootstrap.ensure_docker(quiet=False, install=False, wait=True)
             if bootstrap.ensure_redis(quiet=False, install=False):
-                write_env_updates({'AUTO_DOCKER_REDIS': '1'})
                 if get_hub_state()['running']:
                     restart_server(lang)
                 return ('Docker Redis (zipzapper-redis) запущен и подключён.' if ru else 'Docker Redis (zipzapper-redis) started and connected.')
+            write_env_updates({'DISABLE_DOCKER_REDIS': '1', 'AUTO_DOCKER_REDIS': '0'})
             return ('Не удалось запустить Docker автоматически — используется встроенное хранилище.' if ru else 'Could not start Docker automatically — using built-in vault.')
-        return ''
+        write_env_updates({'DISABLE_DOCKER_REDIS': '1', 'AUTO_DOCKER_REDIS': '0'})
+        return ('Включён режим без Docker (встроенное шифрованное хранилище).' if ru else 'No-Docker mode enabled (built-in encrypted vault).')
 
     if bootstrap.is_termux():
         print(c_bold('  ' + ('На Android Termux Docker не требуется — можно установить нативный Redis.' if ru else 'Docker is not needed on Android Termux — native Redis can be used.')))
@@ -1017,6 +1021,7 @@ def offer_docker_redis_for_strict_mode(lang='ru'):
             if get_hub_state()['running']:
                 restart_server(lang)
             return ('Нативный Redis запущен.' if ru else 'Native Redis started.')
+        write_env_updates({'DISABLE_DOCKER_REDIS': '1', 'AUTO_DOCKER_REDIS': '0'})
         return ''
 
     print(c_bold('  ' + ('Для максимального серверного режима рекомендуется контейнер zipzapper-redis в Docker.' if ru else 'For full server isolation, running zipzapper-redis in Docker is recommended.')))
@@ -1026,9 +1031,11 @@ def offer_docker_redis_for_strict_mode(lang='ru'):
     print(f'  [2] {"Продолжить без Docker (встроенное шифрованное хранилище Fernet + HMAC)" if ru else "Continue without Docker (built-in Fernet + HMAC encrypted vault)"}')
     ans = input('  > ').strip()
     if ans == '1':
+        write_env_updates({'DISABLE_DOCKER_REDIS': '0'})
         webbrowser.open(dl_url)
         return (f'Открыта загрузка Docker ({os_arch_label}). После установки запустите Docker — хаб подхватит zipzapper-redis автоматически!' if ru else f'Opened Docker download ({os_arch_label}). Once installed, start Docker and ZipZapper will attach automatically!')
-    return ''
+    write_env_updates({'DISABLE_DOCKER_REDIS': '1', 'AUTO_DOCKER_REDIS': '0'})
+    return ('Включён режим без Docker (встроенное шифрованное хранилище).' if ru else 'No-Docker mode enabled (built-in encrypted vault).')
 
 
 def submenu_auth(lang='ru'):
@@ -1439,6 +1446,7 @@ def submenu_network(lang='ru'):
         env = read_env_map()
         port = get_port()
         auto_docker = (env.get('AUTO_DOCKER_REDIS') or '0').strip().lower() in ('1', 'true', 'yes')
+        disable_docker = (env.get('DISABLE_DOCKER_REDIS') or '0').strip().lower() in ('1', 'true', 'yes')
         clear_screen()
         print(c_cyan('===================================================================='))
         print(c_bold('  ' + ('СЕТЬ, ПОРТ, TLS И СЕРВИСЫ' if ru else 'NETWORK, PORT, TLS & SERVICES')))
@@ -1447,10 +1455,10 @@ def submenu_network(lang='ru'):
         print(f'  [2] {"Открыть порт в брандмауэре ОС (Firewall)" if ru else "Allow port in OS Firewall"} ({port}/TCP)')
         print(f'  [3] {"Перевыпустить TLS-сертификат под текущие IP сети" if ru else "Regenerate self-signed TLS certificate for current IPs"}')
         docker_active = bootstrap.docker_redis_container_running()
-        docker_lbl = (c_green('zipzapper-redis ЗАПУЩЕН') if docker_active else ('Авто: ВКЛ' if auto_docker else 'Авто: ВЫКЛ')) if ru else (c_green('zipzapper-redis RUNNING') if docker_active else ('Auto: ON' if auto_docker else 'Auto: OFF'))
+        docker_lbl = (c_green('zipzapper-redis ЗАПУЩЕН') if docker_active else (c_yellow('Без Docker') if disable_docker else ('Авто: ВКЛ' if auto_docker else 'Авто: ВЫКЛ'))) if ru else (c_green('zipzapper-redis RUNNING') if docker_active else (c_yellow('No Docker') if disable_docker else ('Auto: ON' if auto_docker else 'Auto: OFF')))
         vt_has = bool((env.get('VIRUSTOTAL_API_KEY') or '').strip())
         vt_lbl = (c_green('ЗАДАН') if vt_has else c_dim('не задан')) if ru else (c_green('SET') if vt_has else c_dim('not set'))
-        print(f'  [4] {"Docker Redis (запустить zipzapper-redis / скачать Docker под ОС)" if ru else "Docker Redis (start zipzapper-redis / download Docker for OS)"}: [{docker_lbl}]')
+        print(f'  [4] {"Docker Redis (запустить / отключить без Docker / скачать)" if ru else "Docker Redis (start / disable / download)"}: [{docker_lbl}]')
         print(f'  [5] {"Проверить / обновить пакеты requirements.txt" if ru else "Verify / reinstall requirements.txt"}')
         print(f'  [6] {"Ключ VirusTotal API (для виджета проверки до 200 МБ)" if ru else "VirusTotal API key (for <=200 MB scan widget)"}: [{vt_lbl}]')
         cur_hw_p = (env.get('HW_PRESET') or 'auto').strip().lower()
@@ -1484,6 +1492,17 @@ def submenu_network(lang='ru'):
                 cmd = f'Start-Process netsh -ArgumentList \'advfirewall firewall add rule name="ZipZapper HTTPS" dir=in action=allow protocol=TCP localport={port}\' -Verb RunAs'
                 subprocess.run(['powershell', '-NoProfile', '-Command', cmd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 msg = (f'Запрошено правило Windows Firewall для TCP {port}.' if ru else f'Requested Windows Firewall rule for TCP {port}.')
+            elif bootstrap.is_macos():
+                fw_bin = '/usr/libexec/ApplicationFirewall/socketfilterfw'
+                if os.path.isfile(fw_bin):
+                    r_fw = subprocess.run([fw_bin, '--getglobalstate'], capture_output=True, text=True)
+                    fw_out = (r_fw.stdout or '').strip()
+                    if 'disabled' in fw_out.lower():
+                        msg = (f'macOS Firewall выключен — порт TCP {port} доступен в локальной сети.' if ru else f'macOS Firewall is disabled — TCP {port} is reachable on LAN.')
+                    else:
+                        msg = (f'macOS Firewall включён: разрешите входящие для Python в Настройки -> Сеть -> Брандмауэр (TCP {port}).' if ru else f'macOS Firewall is active: allow Python in System Settings -> Network -> Firewall (TCP {port}).')
+                else:
+                    msg = (f'На macOS разрешите входящие соединения для Python в Системных настройках (TCP {port}).' if ru else f'On macOS, allow incoming connections for Python in System Settings (TCP {port}).')
             elif shutil.which('ufw') and shutil.which('sudo'):
                 subprocess.run(['sudo', 'ufw', 'allow', f'{port}/tcp'])
                 msg = f'ufw allow {port}/tcp'
@@ -1507,12 +1526,28 @@ def submenu_network(lang='ru'):
             else:
                 msg = ('Старый сертификат удалён — новый создастся при старте сервера.' if ru else 'Old cert removed — new cert will be generated on server start.')
         elif ch == '4':
-            m_dock = offer_docker_redis_for_strict_mode(lang)
-            if not m_dock:
-                new_val = '0' if auto_docker else '1'
-                write_env_updates({'AUTO_DOCKER_REDIS': new_val})
-                m_dock = ('Настройка AUTO_DOCKER_REDIS обновлена.' if ru else 'AUTO_DOCKER_REDIS updated.')
-            msg = m_dock
+            if docker_active:
+                print()
+                print(f'  [1] {"Выключить Docker Redis (работать без Docker на встроенном хранилище)" if ru else "Stop Docker Redis (use built-in encrypted vault without Docker)"}')
+                print(f'  [2] {"Отключить автозапуск Docker" if ru else "Disable Docker auto-start"}')
+                print(f'  [0] {"Отмена" if ru else "Cancel"}')
+                sub_c = input('  > ').strip()
+                if sub_c == '1':
+                    write_env_updates({'DISABLE_DOCKER_REDIS': '1', 'AUTO_DOCKER_REDIS': '0'})
+                    bootstrap.stop_redis_docker()
+                    if get_hub_state()['running']:
+                        restart_server(lang)
+                    msg = ('Docker Redis остановлен, включён режим без Docker.' if ru else 'Docker Redis stopped; no-Docker mode enabled.')
+                elif sub_c == '2':
+                    write_env_updates({'AUTO_DOCKER_REDIS': '0'})
+                    msg = ('Автозапуск Docker отключён.' if ru else 'Docker auto-start disabled.')
+            else:
+                m_dock = offer_docker_redis_for_strict_mode(lang)
+                if not m_dock:
+                    new_val = '0' if auto_docker else '1'
+                    write_env_updates({'AUTO_DOCKER_REDIS': new_val})
+                    m_dock = ('Настройка AUTO_DOCKER_REDIS обновлена.' if ru else 'AUTO_DOCKER_REDIS updated.')
+                msg = m_dock
         elif ch == '5':
             stamp = bootstrap._deps_stamp_path(sys.executable)
             if os.path.isfile(stamp):

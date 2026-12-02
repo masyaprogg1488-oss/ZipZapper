@@ -13,8 +13,15 @@ Cross-platform native mobile client for **Android** and **iOS** connecting to yo
 
 ## Setup & Run
 
+> **Architecture note (iOS vs macOS):**
+> - **macOS (MacBooks)** runs the full Python ZipZapper server (`python3 panel.py --autostart`) and clients natively.
+> - **iOS (iPhone / iPad)** cannot run a persistent background Python/Flask server without jailbreak due to iOS sandbox/background execution limits. On iPhone/iPad, ZipZapper runs as a **client** — either directly in **Safari / Add to Home Screen (PWA)** or via this **Flutter app** — connecting over Wi-Fi / Tailscale / VPN to a hub hosted on Windows, macOS, Linux, or Android Termux.
+
+This folder keeps only the tracked Dart source (`lib/`), `pubspec.yaml`, and iOS permissions (`ios/Runner/Info.plist`) so forks stay lightweight. Generate the native Xcode/Gradle project files once before building:
+
 ```bash
 cd mobile
+flutter create . --platforms=ios,android
 flutter pub get
 flutter run
 ```
@@ -23,5 +30,7 @@ For iOS builds on macOS with Xcode installed:
 
 ```bash
 cd mobile
+flutter create . --platforms=ios
+flutter pub get
 flutter build ios
 ```

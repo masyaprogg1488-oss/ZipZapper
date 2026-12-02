@@ -24,7 +24,7 @@ foreach ($d in @('scripts', 'templates', 'docs', 'mobile')) {
 }
 
 if (Test-Path (Join-Path $Root 'android-app')) {
-    robocopy (Join-Path $Root 'android-app') (Join-Path $Stage 'android-app') /E /XD '.gradle' '.idea' 'build' /XF 'local.properties' | Out-Null
+    robocopy (Join-Path $Root 'android-app') (Join-Path $Stage 'android-app') /E /XD '.gradle' '.idea' '.kotlin' 'build' /XF 'local.properties' | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "robocopy android-app failed with exit code $LASTEXITCODE" }
 }
 if (Test-Path (Join-Path $Root 'desktop-webview-app')) {
